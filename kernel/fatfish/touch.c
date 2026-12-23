@@ -227,11 +227,21 @@ static void touch_append_event(struct touch_event_list *list,
         return;
 
     if (src_event) {
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 4, 0)
+        list->events[list->count].time.tv_sec = src_event->time.tv_sec;
+        list->events[list->count].time.tv_usec = src_event->time.tv_usec;
+#else
         list->events[list->count].input_event_sec = src_event->input_event_sec;
         list->events[list->count].input_event_usec = src_event->input_event_usec;
+#endif
     } else {
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 4, 0)
+        list->events[list->count].time.tv_sec = 0;
+        list->events[list->count].time.tv_usec = 0;
+#else
         list->events[list->count].input_event_sec = 0;
         list->events[list->count].input_event_usec = 0;
+#endif
     }
 
     list->events[list->count].type = type;
