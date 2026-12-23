@@ -52,4 +52,21 @@
 #define MODULE_IMPORT_NS(ns)
 #endif
 
+
+#include <linux/ptrace.h>
+#include <linux/build_bug.h>
+
+/* 4.14 has no C11 static_assert macro; BUILD_BUG_ON is the in-tree equivalent. */
+#ifndef static_assert
+#define static_assert(expr, msg) BUILD_BUG_ON(!(expr))
+#endif
+
+/* 4.14 arm64 has regs_return_value() but no regs_set_return_value(). */
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 0, 0)
+static inline void regs_set_return_value(struct pt_regs *regs, unsigned long val)
+{
+    regs->regs[0] = val;
+}
+#endif
+
 #endif /* DFM_COMPAT_414_H */
