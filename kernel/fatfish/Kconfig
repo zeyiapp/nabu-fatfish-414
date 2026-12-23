@@ -1,0 +1,7 @@
+config FATFISH
+	bool "FATFISH (DFM) kernel driver 4.14 port"
+	default n
+	depends on ARM64
+	help
+	  FATFISH userspace-facing kernel driver (DFM lab debug module).
+	  Ported from the 5.x+ module source to the 4.14.180 nabu tree.

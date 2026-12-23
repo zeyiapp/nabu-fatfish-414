@@ -101,6 +101,18 @@ else
     info "跳过 autosleep 补丁（--no-autosleep）"
   fi
 
+  # —— FATFISH 4.14 驱动：把 kernel/fatfish 放进内核树并挂到 Kbuild ——
+  if [ -d "$REPO_ROOT/kernel/fatfish" ]; then
+    rm -rf "$KERNEL_DIR/drivers/fatfish"
+    cp -a "$REPO_ROOT/kernel/fatfish" "$KERNEL_DIR/drivers/fatfish"
+    if ! grep -q 'drivers/fatfish/Kconfig' "$KERNEL_DIR/drivers/Kconfig"; then
+      sed -i '/^endmenu/i source "drivers/fatfish/Kconfig"' "$KERNEL_DIR/drivers/Kconfig"
+    fi
+    grep -q 'drivers/fatfish' "$KERNEL_DIR/drivers/Makefile" \
+      || printf '\nobj-$(CONFIG_FATFISH) += fatfish/\n' >> "$KERNEL_DIR/drivers/Makefile"
+    ok "FATFISH 4.14 驱动已并入内核树（drivers/fatfish）"
+  fi
+
   # /proc/kallsyms 默认 0444，任何 App 都能 grep ksu_* 符号来指纹识别 root
   if grep -q 'proc_create("kallsyms", 0444,' "$KERNEL_DIR/kernel/kallsyms.c"; then
     sed -i 's/proc_create("kallsyms", 0444,/proc_create("kallsyms", 0400,/' "$KERNEL_DIR/kernel/kallsyms.c"
