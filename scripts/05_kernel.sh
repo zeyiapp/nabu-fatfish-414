@@ -137,6 +137,10 @@ else
   }
   [ "$PERF" = "1" ] && cfg_append "$(cfg kernel/source.toml configs.perf)"
   [ "$AUTOSLEEP" = "1" ] && cfg_append "$(cfg kernel/source.toml configs.suspend)"
+  if [ -d "$REPO_ROOT/kernel/fatfish" ] && ! grep -q '^CONFIG_FATFISH=' "$CFG"; then
+    printf '\nCONFIG_FATFISH=y\n' >> "$CFG"
+    ok "config += CONFIG_FATFISH=y"
+  fi
 
   if grep -q '^CONFIG_LOCALVERSION=' "$CFG"; then
     sed -i "s|^CONFIG_LOCALVERSION=.*|CONFIG_LOCALVERSION=\"${LOCALVERSION}\"|" "$CFG"
