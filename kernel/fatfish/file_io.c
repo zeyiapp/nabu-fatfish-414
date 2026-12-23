@@ -117,8 +117,13 @@ static int validate_buffer(const struct dfm_file_io_req *req, bool writing)
         return -EOVERFLOW;
     if (req->size != 0 &&
         (req->buf == 0 ||
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 5, 0)
+         !access_ok(VERIFY_READ, (void __user *)(unsigned long)req->buf,
+                    (size_t)req->size)))
+#else
          !access_ok((void __user *)(unsigned long)req->buf,
                     (size_t)req->size)))
+#endif
         return -EFAULT;
     return 0;
 }

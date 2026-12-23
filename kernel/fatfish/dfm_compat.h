@@ -47,4 +47,9 @@
 #define copy_from_kernel_nofault(dst, src, size) probe_kernel_read((dst), (src), (size))
 #endif
 
+/* 4.14 has no module namespace imports (added 5.4) */
+#ifndef MODULE_IMPORT_NS
+#define MODULE_IMPORT_NS(ns)
+#endif
+
 #endif /* DFM_COMPAT_414_H */
