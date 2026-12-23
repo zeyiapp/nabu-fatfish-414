@@ -193,8 +193,14 @@ static ssize_t transfer(struct process_mem_session *session, struct mm_struct *m
              * exported ARM64 helpers reach the same sync_icache_aliases path,
              * including aliasing I-caches; flush the whole page/folio. */
             flush_dcache_page(page);
-            if (vma->vm_flags & VM_EXEC)
+            if (vma->vm_flags & VM_EXEC) {
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 8, 0)
+                /* 4.14 arm64: __sync_icache_dcache(pte_t pte, unsigned long addr) */
+                __sync_icache_dcache(mk_pte(page, vma->vm_page_prot), addr);
+#else
                 __sync_icache_dcache(mk_pte(page, vma->vm_page_prot));
+#endif
+            }
             set_page_dirty_lock(page);
         } else {
             memcpy((char *)buffer + done, at, bytes);
