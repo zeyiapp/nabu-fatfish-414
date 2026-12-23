@@ -30,6 +30,7 @@
 
 #include "abi.h"
 #include "mem.h"
+#include "dfm_compat.h"
 
 /* ---- pid / module base ---- */
 
@@ -400,10 +401,18 @@ struct simple_vmap_pfn_ctx {
     unsigned long idx;
 };
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 8, 0)
+static int noinline simple_vmap_pfn_apply_to(pte_t *pte, pgtable_t token,
+                                             unsigned long addr, void *private)
+#else
 static int noinline simple_vmap_pfn_apply_to(pte_t *pte, unsigned long addr, void *private)
+#endif
 {
     struct simple_vmap_pfn_ctx *data = private;
-
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 8, 0)
+    (void)token;
+    (void)addr;
+#endif
     *pte = pfn_pte(data->pfns[data->idx++], data->prot);
     return 0;
 }
