@@ -101,6 +101,12 @@ else
     info "跳过 autosleep 补丁（--no-autosleep）"
   fi
 
+  # 工具链版本串：build-recovery.sh 要求 "ClangBuiltLinux clang 20.1.8" 前缀，
+  # 而 05_kernel 下载的是 llvm/llvm-project 官方包（无 ClangBuiltLinux 前缀）→ 放宽版本串匹配
+  if [ -f "$KERNEL_DIR/$BUILD_SCRIPT" ]; then
+    sed -i 's/ClangBuiltLinux clang version 20\.1\.8/clang version 20.1.8/g; s/ClangBuiltLinux LLD 20\.1\.8/LLD 20.1.8/g' "$KERNEL_DIR/$BUILD_SCRIPT"
+  fi
+
   # —— FATFISH 4.14 驱动：把 kernel/fatfish 放进内核树并挂到 Kbuild ——
   if [ -d "$REPO_ROOT/kernel/fatfish" ]; then
     rm -rf "$KERNEL_DIR/drivers/fatfish"
