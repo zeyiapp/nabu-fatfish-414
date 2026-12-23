@@ -23,6 +23,9 @@
 #endif
 
 /* more 4.14 compat: arm64 page-table helpers (same trick as KernelSU's patch_memory.c) */
+#ifndef PTE_ADDR_LOW
+#define PTE_ADDR_LOW (((_AT(pteval_t, 1) << (48 - PAGE_SHIFT)) - 1) << PAGE_SHIFT)
+#endif
 #ifndef PTE_ADDR_MASK
 #define PTE_ADDR_MASK PTE_ADDR_LOW
 #endif
