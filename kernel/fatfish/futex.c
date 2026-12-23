@@ -24,6 +24,7 @@
 #include "abi.h"
 #include "futex.h"
 #include "sf_avc.h"
+#include "dfm_compat.h"
 
 struct futex_context {
     struct list_head list;

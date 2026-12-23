@@ -39,6 +39,7 @@
 #include "futex.h"
 #include "file_observer.h"
 #include "module_sysfs.h"
+#include "dfm_compat.h"
 
 /* 4.14: task_work_add(task, work, bool notify) — TWA_RESUME == notify=true */
 #ifndef TWA_RESUME

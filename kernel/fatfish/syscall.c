@@ -37,6 +37,7 @@
 #include "abi.h"
 #include "install.h"
 #include "syscall.h"
+#include "dfm_compat.h"
 
 #ifndef __nocfi
 #define __nocfi
@@ -425,10 +426,17 @@ static long cpu_clock_copy_sample(const struct timespec64 *ts,
 
         return copy_to_user(out, &value, sizeof(value)) ? -EFAULT : 0;
     } else {
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 4, 0)
+        struct { long long tv_sec; long long tv_nsec; } value = {
+            .tv_sec = ts->tv_sec,
+            .tv_nsec = ts->tv_nsec,
+        };
+#else
         struct __kernel_timespec value = {
             .tv_sec = ts->tv_sec,
             .tv_nsec = ts->tv_nsec,
         };
+#endif
 
         return copy_to_user(out, &value, sizeof(value)) ? -EFAULT : 0;
     }

@@ -11,6 +11,7 @@
 
 #include "abi.h"
 #include "touch_v2.h"
+#include "dfm_compat.h"
 
 /*
  * Touch Aim V2 follows the event-pool design from the supplied kernel

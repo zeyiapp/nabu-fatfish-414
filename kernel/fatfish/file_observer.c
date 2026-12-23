@@ -28,6 +28,7 @@ typedef struct fileattr dfm_fileattr_t;
 
 #include "abi.h"
 #include "file_observer.h"
+#include "dfm_compat.h"
 
 #define DFM_FILE_OBSERVER_MAX_FILES 256U
 

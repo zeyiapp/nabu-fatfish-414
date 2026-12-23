@@ -6,6 +6,7 @@
 #include <linux/string.h>
 #include <linux/sysfs.h>
 #include "module_sysfs.h"
+#include "dfm_compat.h"
 
 #if defined(CONFIG_SYSFS) && defined(CONFIG_MODULE_UNLOAD) && defined(CONFIG_TASKS_RCU)
 /* Follow kernel_draw/debug/control.c: keep the loader-owned kobjects and

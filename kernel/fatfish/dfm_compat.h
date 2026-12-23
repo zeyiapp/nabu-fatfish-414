@@ -22,4 +22,26 @@
 #endif
 #endif
 
+/* more 4.14 compat: arm64 page-table helpers (same trick as KernelSU's patch_memory.c) */
+#ifndef PTE_ADDR_MASK
+#define PTE_ADDR_MASK PTE_ADDR_LOW
+#endif
+#ifndef __pte_to_phys
+#define __pte_to_phys(pte) (pte_val(pte) & PTE_ADDR_MASK)
+#endif
+#ifndef __pmd_to_phys
+#define __pmd_to_phys(pmd) __pte_to_phys(pmd_pte(pmd))
+#endif
+#ifndef __pud_to_phys
+#define __pud_to_phys(pud) __pte_to_phys(pud_pte(pud))
+#endif
+
+/* 4.14: probe_kernel_read/write replaced copy_*_kernel_nofault in 5.8 */
+#ifndef copy_to_kernel_nofault
+#define copy_to_kernel_nofault(dst, src, size) probe_kernel_write((dst), (src), (size))
+#endif
+#ifndef copy_from_kernel_nofault
+#define copy_from_kernel_nofault(dst, src, size) probe_kernel_read((dst), (src), (size))
+#endif
+
 #endif /* DFM_COMPAT_414_H */
