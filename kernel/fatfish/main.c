@@ -40,6 +40,11 @@
 #include "file_observer.h"
 #include "module_sysfs.h"
 
+/* 4.14: task_work_add(task, work, bool notify) — TWA_RESUME == notify=true */
+#ifndef TWA_RESUME
+#define TWA_RESUME true
+#endif
+
 MODULE_LICENSE("GPL");
 MODULE_AUTHOR("DFM");
 MODULE_DESCRIPTION("DFM lab debug module");

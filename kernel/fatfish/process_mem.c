@@ -149,8 +149,11 @@ static ssize_t transfer(struct process_mem_session *session, struct mm_struct *m
         /* NULL locked: GUP must not drop the mmap lock (and invalidate vma). */
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 5, 0)
         ret = get_user_pages_remote(mm, addr, 1, flags, &page, NULL);
-#else
+#elif LINUX_VERSION_CODE >= KERNEL_VERSION(5, 8, 0)
         ret = get_user_pages_remote(mm, addr, 1, flags, &page, NULL, NULL);
+#else
+        /* 4.14: get_user_pages_remote(tsk, mm, start, nr_pages, gup_flags, pages, vmas, locked) */
+        ret = get_user_pages_remote(current, mm, addr, 1, flags, &page, NULL, NULL);
 #endif
         if (ret != 1) {
             if (ret >= 0) ret = -EFAULT;
