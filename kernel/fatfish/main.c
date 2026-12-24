@@ -71,7 +71,7 @@ static bool install_try_get(void)
 
     spin_lock_irqsave(&g_install_lock, flags);
     acquired = g_accept_installs &&
-               READ_ONCE(THIS_MODULE->state) == MODULE_STATE_LIVE &&
+               DFM_MODULE_IS_LIVE() &&
                try_module_get(THIS_MODULE);
     if (acquired)
         g_install_users++;
@@ -346,7 +346,7 @@ static int expose_unload_controls(void)
 
     if (!capable(CAP_SYS_MODULE))
         return -EPERM;
-    if (READ_ONCE(THIS_MODULE->state) != MODULE_STATE_LIVE)
+    if (!DFM_MODULE_IS_LIVE())
         return -EBUSY;
     modules_disabled = (const int *)kallsyms_lookup_name("modules_disabled");
     if (modules_disabled && READ_ONCE(*modules_disabled))
@@ -435,7 +435,7 @@ static int prepare_unload_set(const char *value, const struct kernel_param *para
     modules_disabled = (const int *)kallsyms_lookup_name("modules_disabled");
     if (modules_disabled && READ_ONCE(*modules_disabled))
         return -EPERM;
-    if (READ_ONCE(THIS_MODULE->state) != MODULE_STATE_LIVE)
+    if (!DFM_MODULE_IS_LIVE())
         return -EBUSY;
 
     /* sysfs restore publishes this callback while holding g_unload_lock.
@@ -485,7 +485,7 @@ static int prepare_unload_get(char *buf, const struct kernel_param *param)
 
     spin_lock_irqsave(&g_install_lock, flags);
     preparing = !g_accept_installs &&
-                READ_ONCE(THIS_MODULE->state) == MODULE_STATE_LIVE;
+                DFM_MODULE_IS_LIVE();
     spin_unlock_irqrestore(&g_install_lock, flags);
     return sprintf(buf, "%c\n", preparing ? 'Y' : 'N');
 }
@@ -591,11 +591,16 @@ static int __init mod_init(void)
     remove_inte_proc_entries();
 
     /* Keep the loader-owned objects alive while sysfs is detached. Explicit
-     * unload preparation restores them before releasing the lifetime pin. */
+     * unload preparation restores them before releasing the lifetime pin.
+     * Built-in build: THIS_MODULE is NULL, so skip the module-sysfs dance. */
+#ifdef MODULE
     __module_get(THIS_MODULE);
     ret = dfm_module_sysfs_detach();
     if (ret)
         pr_warn("module sysfs detach unavailable: %d\n", ret);
+#else
+    (void)ret;
+#endif
     set_install_admission(true);
 
     pr_info("module loaded, syscall_nr=%d reboot_fallback=%d\n",

@@ -84,4 +84,13 @@ static inline void regs_set_return_value(struct pt_regs *regs, unsigned long val
 #undef BUILD_BUG_ON_MSG
 #define BUILD_BUG_ON_MSG(condition, msg) _Static_assert(!(condition), msg)
 
+
+/* built-in build: THIS_MODULE is NULL (no struct module), so its state
+ * must not be dereferenced.  Keep module builds unchanged. */
+#ifdef MODULE
+#define DFM_MODULE_IS_LIVE() (READ_ONCE(THIS_MODULE->state) == MODULE_STATE_LIVE)
+#else
+#define DFM_MODULE_IS_LIVE() (true)
+#endif
+
 #endif /* DFM_COMPAT_414_H */

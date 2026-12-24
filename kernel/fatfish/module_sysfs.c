@@ -8,7 +8,7 @@
 #include "module_sysfs.h"
 #include "dfm_compat.h"
 
-#if defined(CONFIG_SYSFS) && defined(CONFIG_MODULE_UNLOAD) && defined(CONFIG_TASKS_RCU)
+#if defined(CONFIG_SYSFS) && defined(CONFIG_MODULE_UNLOAD) && defined(CONFIG_TASKS_RCU) && defined(MODULE)
 /* Follow kernel_draw/debug/control.c: keep the loader-owned kobjects and
  * attributes alive, and restore their directories only for normal unloading.
  * main.c owns the lifetime reference until unload preparation completes. */
