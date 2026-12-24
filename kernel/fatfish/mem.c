@@ -1579,7 +1579,7 @@ long mem_query_mapping(void __user *arg)
     unsigned long addr;
     int ret;
 
-    BUILD_BUG_ON(sizeof(req) != 40);
+    _Static_assert(sizeof(req) == 40, "mem_request size");
     if (copy_from_user(&req, arg, sizeof(req)))
         return -EFAULT;
     if (req.pid <= 0 || req.flags || req.reserved)
@@ -1641,7 +1641,7 @@ long mem_query_access(void __user *arg)
     struct mem_read_ctx ctx;
     int ret;
 
-    BUILD_BUG_ON(sizeof(req) != 40);
+    _Static_assert(sizeof(req) == 40, "mem_request size");
     if (copy_from_user(&req, arg, sizeof(req))) return -EFAULT;
     if (req.pid <= 0 || req.flags) return -EINVAL;
     ret = mem_read_ctx_init_pid(&ctx, req.pid);
@@ -1663,8 +1663,8 @@ long mem_query_signal(void __user *arg)
     unsigned int alt_flags;
     int ret = 0;
 
-    BUILD_BUG_ON(sizeof(req) != 72);
-    BUILD_BUG_ON(sizeof(sigset_t) != sizeof(uint64_t));
+    _Static_assert(sizeof(req) == 72, "mem_signal_request size");
+    _Static_assert(sizeof(sigset_t) == sizeof(uint64_t), "sigset size");
     if (copy_from_user(&req, arg, sizeof(req))) return -EFAULT;
     if (req.tid <= 0 || !req.signo || req.signo > _NSIG) return -EINVAL;
     task = mem_find_get_task(req.tid);
