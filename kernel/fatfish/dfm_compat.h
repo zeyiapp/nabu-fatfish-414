@@ -58,7 +58,7 @@
 
 /* 4.14 has no C11 static_assert macro; BUILD_BUG_ON is the in-tree equivalent. */
 #ifndef static_assert
-#define static_assert(expr, msg) BUILD_BUG_ON(!(expr))
+#define static_assert(expr, msg) _Static_assert(expr, msg)
 #endif
 
 /* 4.14 arm64 has regs_return_value() but no regs_set_return_value(). */
