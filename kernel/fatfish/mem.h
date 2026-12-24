@@ -16,7 +16,7 @@ long mem_get_pids(void __user *arg);
 long mem_get_module_base(void __user *arg);
 long mem_get_module_base2(void __user *arg);
 long mem_get_module_path(void __user *arg);
-long mem_read(void __user *arg);
+long dfm_mem_read(void __user *arg);
 long mem_read_cache(void __user *arg);
 long mem_query_mapping(void __user *arg);
 long mem_query_access(void __user *arg);

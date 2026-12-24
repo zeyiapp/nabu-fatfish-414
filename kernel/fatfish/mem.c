@@ -1698,9 +1698,9 @@ long mem_query_signal(void __user *arg)
     return copy_to_user(arg, &req, sizeof(req)) ? -EFAULT : 0;
 }
 
-/* ---- mem_read (linearmap NC) ---- */
+/* ---- dfm_mem_read (linearmap NC) ---- */
 
-long mem_read(void __user *arg)
+long dfm_mem_read(void __user *arg)
 {
     struct mem_rw_req req;
     ssize_t ret;

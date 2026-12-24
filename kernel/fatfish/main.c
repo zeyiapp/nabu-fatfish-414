@@ -115,7 +115,7 @@ static long drv_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
     case MEM_IOC_OPEN_PROCESS_MEM:
         return mem_open_process_mem(argp);
     case MEM_IOC_READ:
-        return mem_read(argp);
+        return dfm_mem_read(argp);
     case MEM_IOC_READ_CACHE:
         return mem_read_cache(argp);
     case MEM_IOC_GET_PID:
