@@ -48,7 +48,15 @@
 #if defined(CONFIG_TASKS_RCU) && \
     (defined(CONFIG_SRCU) || defined(CONFIG_TREE_SRCU) || defined(CONFIG_TINY_SRCU))
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(4, 17, 0)
+/* 4.14 arm64: sys_call_table entries are generic-ABI (args in x0-x5);
+ * the dispatcher does `blr x16` without loading x0 with pt_regs. */
+typedef asmlinkage long (*syscall_fn_t)(unsigned long a0, unsigned long a1,
+                                        unsigned long a2, unsigned long a3,
+                                        unsigned long a4, unsigned long a5);
+#else
 typedef asmlinkage long (*syscall_fn_t)(const struct pt_regs *regs);
+#endif
 
 static syscall_fn_t *g_sys_call_table;
 static syscall_fn_t g_orig_syscall;
@@ -224,6 +232,32 @@ static void syscall_drain_hook(struct srcu_struct *srcu)
     synchronize_rcu_tasks();
 }
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(4, 17, 0)
+/* 4.14 arm64 generic syscall ABI: the kernel calls the table entry with the
+ * user's registers untouched, so a0..a5 carry the syscall arguments. */
+static asmlinkage long __nocfi syscall_install_handler(unsigned long a0,
+        unsigned long a1, unsigned long a2, unsigned long a3,
+        unsigned long a4, unsigned long a5)
+{
+    int magic1 = (int)a0;
+    int magic2 = (int)a1;
+    int __user *outp = (int __user *)a3;
+    long ret = -ENOSYS;
+    int idx;
+
+    idx = srcu_read_lock(&g_install_srcu);
+    if (current_uid().val > 1000)
+        goto out;
+
+    if (magic1 != INSTALL_MAGIC1 || magic2 != INSTALL_MAGIC2)
+        goto out;
+
+    ret = install_fd_to_user(outp);
+out:
+    srcu_read_unlock(&g_install_srcu, idx);
+    return ret;
+}
+#else
 static asmlinkage long __nocfi syscall_install_handler(const struct pt_regs *regs)
 {
     int magic1;
@@ -247,6 +281,7 @@ out:
     srcu_read_unlock(&g_install_srcu, idx);
     return ret;
 }
+#endif
 
 static syscall_fn_t syscall_lookup_ni(void)
 {
@@ -442,6 +477,7 @@ static long cpu_clock_copy_sample(const struct timespec64 *ts,
     }
 }
 
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 17, 0)
 static long __nocfi cpu_clock_dispatch(const struct pt_regs *regs,
                                        syscall_fn_t original,
                                        bool compat, bool time32)
@@ -516,6 +552,7 @@ static asmlinkage long __nocfi cpu_clock_compat64(const struct pt_regs *regs)
                               true, false);
 }
 #endif
+#endif /* >= KERNEL_VERSION(4, 17, 0) */
 
 static int cpu_clock_remove_hooks(void)
 {
@@ -550,10 +587,18 @@ int syscall_cpu_clock_init(void)
 #endif
 
     mutex_lock(&g_cpu_clock_mutex);
+#if LINUX_VERSION_CODE < KERNEL_VERSION(4, 17, 0)
+    /* 4.14 sys_call_table is generic-ABI; the pt_regs-style CPU-clock hooks
+     * would fault if installed. Disable this optional mitigation. */
+    g_cpu_clock_status = -EOPNOTSUPP;
+    mutex_unlock(&g_cpu_clock_mutex);
+    return -EOPNOTSUPP;
+#else
     if (!g_cpu_clock_status) {
         mutex_unlock(&g_cpu_clock_mutex);
         return 0;
     }
+#endif
     if (!g_sys_call_table)
         g_sys_call_table = syscall_lookup_symbol("sys_call_table");
     g_cpu_clock_get = syscall_lookup_symbol("posix_cpu_clock_get");
@@ -564,7 +609,9 @@ int syscall_cpu_clock_init(void)
     }
 
     g_cpu_clock_hooks[0].slot = &g_sys_call_table[__NR_clock_gettime];
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 17, 0)
     g_cpu_clock_hooks[0].replacement = cpu_clock_native;
+#endif
     g_cpu_clock_hook_count = 1;
 #ifdef CONFIG_COMPAT
     compat_table = syscall_lookup_symbol("compat_sys_call_table");
@@ -577,9 +624,11 @@ int syscall_cpu_clock_init(void)
     BUILD_BUG_ON(__NR_compat_syscalls <= 403);
 #endif
     g_cpu_clock_hooks[1].slot = &compat_table[263];
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 17, 0)
     g_cpu_clock_hooks[1].replacement = cpu_clock_compat32;
-    g_cpu_clock_hooks[2].slot = &compat_table[403];
     g_cpu_clock_hooks[2].replacement = cpu_clock_compat64;
+#endif
+    g_cpu_clock_hooks[2].slot = &compat_table[403];
     g_cpu_clock_hook_count = 3;
 #endif
     /* Publish every original pointer before any hook becomes reachable. */
