@@ -1554,7 +1554,7 @@ static int mem_mapping_locked(struct mm_struct *mm, unsigned long addr,
     ptep = pte_offset_kernel(&pmd, addr);
     ptl = pte_lockptr(mm, &pmd);
     spin_lock(ptl);
-    if (!pmd_same(pmd, READ_ONCE(*pmdp))) {
+    if (pmd_val(pmd) != pmd_val(READ_ONCE(*pmdp))) { /* 4.14: pmd_same is BUILD_BUG() without CONFIG_TRANSPARENT_HUGEPAGE */
         ret = -EAGAIN;
     } else {
         pte = READ_ONCE(*ptep);
