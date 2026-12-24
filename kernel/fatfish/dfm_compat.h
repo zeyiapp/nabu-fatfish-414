@@ -69,4 +69,13 @@ static inline void regs_set_return_value(struct pt_regs *regs, unsigned long val
 }
 #endif
 
+
+/* 4.14's BUILD_BUG_ON -> compiletime_assert() emits an external
+ * __compiletime_assert_N symbol that clang -O2 does not eliminate in some
+ * block-scope uses. Use C11 _Static_assert in later headers. */
+#undef BUILD_BUG_ON
+#define BUILD_BUG_ON(condition) _Static_assert(!(condition), "BUILD_BUG_ON: " #condition)
+#undef BUILD_BUG_ON_MSG
+#define BUILD_BUG_ON_MSG(condition, msg) _Static_assert(!(condition), msg)
+
 #endif /* DFM_COMPAT_414_H */
