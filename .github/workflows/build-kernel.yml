@@ -115,3 +115,13 @@ jobs:
             out/SHA256SUMS.kernel
           if-no-files-found: error
           retention-days: 30
+
+      - name: dump-fatfish-mem
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dump-fatfish
+          path: |
+            work/kbuild/drivers/fatfish/*.o
+            work/kbuild/drivers/fatfish/*.cmd
+          if-no-files-found: ignore
