@@ -287,8 +287,13 @@ static int reboot_handler_pre(struct kprobe *p, struct pt_regs *regs)
     if (current_uid().val > 1000)
         return 0;
 
-    /* ARM64 syscall wrapper: first arg is pointer to user pt_regs */
+    /* ARM64 syscall wrapper: first arg is pointer to user pt_regs.
+     * 4.14 uses generic-ABI sys_call_table entries: args are in regs. */
+#if LINUX_VERSION_CODE < KERNEL_VERSION(4, 17, 0)
+    real_regs = regs;
+#else
     real_regs = (struct pt_regs *)regs->regs[0];
+#endif
 
     magic1 = (int)real_regs->regs[0];
     magic2 = (int)real_regs->regs[1];
@@ -319,7 +324,11 @@ static int reboot_handler_pre(struct kprobe *p, struct pt_regs *regs)
 }
 
 static struct kprobe kp_reboot = {
+#if LINUX_VERSION_CODE < KERNEL_VERSION(4, 17, 0)
+    .symbol_name = "sys_reboot",
+#else
     .symbol_name = "__arm64_sys_reboot",
+#endif
     .pre_handler = reboot_handler_pre,
 };
 
@@ -557,7 +566,7 @@ static int __init mod_init(void)
     if (ret < 0)
         /* Core clients remain usable; SF startup requires the active-probe
          * capability and reports the normal reboot-required message. */
-        pr_debug("SurfaceFlinger AVC capability unavailable: %d\n", ret);
+        pr_warn("SurfaceFlinger AVC capability unavailable: %d\n", ret);
 
     syscall_ret = syscall_hook_init();
     if (syscall_ret < 0)
@@ -569,7 +578,7 @@ static int __init mod_init(void)
     if (!IS_ENABLED(CONFIG_MODULE_UNLOAD) || IS_ENABLED(CONFIG_TASKS_RCU))
         reboot_ret = register_kprobe(&kp_reboot);
     if (reboot_ret < 0) {
-        pr_debug("failed to register kprobe on reboot: %d\n", reboot_ret);
+        pr_warn("failed to register kprobe on reboot: %d\n", reboot_ret);
     } else {
         g_reboot_kprobe_registered = 1;
     }
@@ -584,7 +593,7 @@ static int __init mod_init(void)
 
     ret = syscall_cpu_clock_init();
     if (ret < 0)
-        pr_debug("CPU-clock mitigation unavailable: %d\n", ret);
+        pr_warn("CPU-clock mitigation unavailable: %d\n", ret);
 
     (void)kgsl_hide_init();
 

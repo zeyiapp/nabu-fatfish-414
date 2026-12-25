@@ -630,17 +630,18 @@ static int touch_try_patch_file(struct file *file)
 
 static int touch_read_pre_handler(struct kprobe *p, struct pt_regs *regs)
 {
-    struct pt_regs *real_regs;
     unsigned int fd;
     struct file *file;
 
 #if LINUX_VERSION_CODE < KERNEL_VERSION(4, 17, 0)
-    /* 4.14 arm64: sys_call_table entries take raw args in x0..x5 (no pt_regs). */
-    (void)real_regs;
+    /* 4.14 arm64 sys_call_table entries are generic-ABI (args in x0-x5,
+     * no pt_regs wrapper): regs->regs[0] is the fd itself. */
     fd = (unsigned int)regs->regs[0];
 #else
-    real_regs = (struct pt_regs *)regs->regs[0];
-    fd = (unsigned int)real_regs->regs[0];
+    {
+        struct pt_regs *real_regs = (struct pt_regs *)regs->regs[0];
+        fd = (unsigned int)real_regs->regs[0];
+    }
 #endif
 
     file = fget(fd);
@@ -661,7 +662,11 @@ static int touch_start_read_hook(void)
         goto out;
 
     memset(&g_touch_read_kprobe, 0, sizeof(g_touch_read_kprobe));
+#if LINUX_VERSION_CODE < KERNEL_VERSION(4, 17, 0)
     g_touch_read_kprobe.symbol_name = "sys_read";
+#else
+    g_touch_read_kprobe.symbol_name = "__arm64_sys_read";
+#endif
     g_touch_read_kprobe.pre_handler = touch_read_pre_handler;
 
     ret = register_kprobe(&g_touch_read_kprobe);
