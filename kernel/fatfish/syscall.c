@@ -287,11 +287,11 @@ static syscall_fn_t syscall_lookup_ni(void)
 {
     syscall_fn_t ni;
 
-    ni = (syscall_fn_t)syscall_lookup_symbol("sys_ni_syscall");
+    ni = (syscall_fn_t)syscall_lookup_symbol("__arm64_sys_ni_syscall");
     if (ni)
         return ni;
 
-    return (syscall_fn_t)syscall_lookup_symbol("sys_ni_syscall");
+    return (syscall_fn_t)syscall_lookup_symbol("__arm64_sys_ni_syscall");
 }
 
 int syscall_hook_init(void)
