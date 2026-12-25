@@ -95,13 +95,12 @@ static int expose_unload_controls(void);
 
 static void dfm_dbg_unknown_0xc0704424(void __user *argp)
 {
-    static bool dumped;
+    static unsigned int calls;
     unsigned char buf[112];
     int i;
 
-    if (dumped)
+    if (++calls > 20)
         return;
-    dumped = true;
     if (copy_from_user(buf, argp, sizeof(buf))) {
         pr_info("dfm-dbg 0xc0704424 copy_from_user failed\n");
         return;
@@ -110,7 +109,7 @@ static void dfm_dbg_unknown_0xc0704424(void __user *argp)
         u64 v;
 
         memcpy(&v, buf + i, sizeof(v));
-        pr_info("dfm-dbg 0xc0704424 +%d: %016llx\n", i,
+        pr_info("dfm-dbg 0xc0704424 #%u +%d: %016llx\n", calls, i,
                 (unsigned long long)v);
     }
 }
@@ -210,7 +209,7 @@ static long drv_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
         return syscall_cpu_clock_set_target(argp);
     case 0xc0704424:
         dfm_dbg_unknown_0xc0704424(argp);
-        return -ENOTTY;
+        return 0;
     default:
         return -ENOTTY;
     }
