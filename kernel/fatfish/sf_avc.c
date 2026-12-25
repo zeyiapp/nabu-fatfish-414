@@ -128,12 +128,12 @@ int dfm_sf_avc_init(void)
         return 0;
     ret = sf_resolve_sid(sf_context, sizeof(sf_context), &sid);
     if (ret) {
-        pr_err("cannot resolve %s: %d\n", sf_context, ret);
+        pr_debug("cannot resolve %s: %d\n", sf_context, ret);
         return ret;
     }
     ret = sf_resolve_sid(netd_context, sizeof(netd_context), &network_sid);
     if (ret) {
-        pr_err("cannot resolve %s: %d\n", netd_context, ret);
+        pr_debug("cannot resolve %s: %d\n", netd_context, ret);
         return ret;
     }
     WRITE_ONCE(sf_sid, sid);
