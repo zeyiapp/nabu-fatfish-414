@@ -93,6 +93,28 @@ static void install_put(void)
 
 static int expose_unload_controls(void);
 
+static void dfm_dbg_unknown_0xc0704424(void __user *argp)
+{
+    static bool dumped;
+    unsigned char buf[112];
+    int i;
+
+    if (dumped)
+        return;
+    dumped = true;
+    if (copy_from_user(buf, argp, sizeof(buf))) {
+        pr_info("dfm-dbg 0xc0704424 copy_from_user failed\n");
+        return;
+    }
+    for (i = 0; i < (int)sizeof(buf); i += 8) {
+        u64 v;
+
+        memcpy(&v, buf + i, sizeof(v));
+        pr_info("dfm-dbg 0xc0704424 +%d: %016llx\n", i,
+                (unsigned long long)v);
+    }
+}
+
 static long drv_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
 {
     void __user *argp = (void __user *)arg;
@@ -186,6 +208,9 @@ static long drv_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
         return dfm_sf_groups_acquire(argp);
     case DFM_CPU_CLOCK_IOC_SET_TARGET:
         return syscall_cpu_clock_set_target(argp);
+    case 0xc0704424:
+        dfm_dbg_unknown_0xc0704424(argp);
+        return -ENOTTY;
     default:
         return -ENOTTY;
     }
