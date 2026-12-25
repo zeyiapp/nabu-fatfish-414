@@ -99,6 +99,10 @@ static long drv_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
 
     switch (cmd) {
     case MEM_IOC_CAPABILITIES:
+        /* 4.14 built-in init runs before SELinux policy load, so the first
+         * dfm_sf_avc_init() fails; retry on demand once userspace is up. */
+        if (!dfm_sf_avc_ready())
+            (void)dfm_sf_avc_init();
         return dfm_capabilities(argp);
     case DFM_FILE_OBSERVER_IOC_OPEN:
         return dfm_file_observer_open(filp, argp);

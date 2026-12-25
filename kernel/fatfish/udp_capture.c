@@ -3,6 +3,7 @@
 #include <linux/cpumask.h>
 #include <linux/cred.h>
 #include <linux/errno.h>
+#include <linux/fdtable.h>
 #include <linux/file.h>
 #include <linux/fs.h>
 #include <linux/if_ether.h>
@@ -45,6 +46,34 @@ static struct sock *g_udp_socket;
 static u64 g_udp_generation;
 static struct file *(*g_udp_get_task_file)(struct task_struct *, unsigned int);
 static struct socket *(*g_udp_file_socket)(struct file *);
+
+#if LINUX_VERSION_CODE < KERNEL_VERSION(4, 17, 0)
+/* 4.14 has no fget_task(): look the fd up in the target task's fd table. */
+static struct file *udp_get_task_file_414(struct task_struct *task,
+                                          unsigned int fd)
+{
+    struct files_struct *files;
+    struct file *file = NULL;
+
+    rcu_read_lock();
+    files = rcu_dereference(task->files);
+    if (files) {
+        file = fcheck_files(files, fd);
+        if (file && !get_file_rcu(file))
+            file = NULL;
+    }
+    rcu_read_unlock();
+    return file;
+}
+
+/* 4.14 sock_from_file() takes an extra int *err argument. */
+static struct socket *udp_file_socket_414(struct file *file)
+{
+    int err = 0;
+
+    return sock_from_file(file, &err);
+}
+#endif
 static u16 g_udp_min_len = 16;
 static u16 g_udp_max_len = UDP_CAP_MAX_PAYLOAD;
 static u64 g_udp_seq;
@@ -353,6 +382,7 @@ failed:
     return ret;
 }
 
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 17, 0)
 static __nocfi struct file *udp_get_task_file(struct task_struct *task,
                                              unsigned int fd)
 {
@@ -363,6 +393,7 @@ static __nocfi struct socket *udp_file_socket(struct file *file)
 {
     return g_udp_file_socket(file);
 }
+#endif
 
 long udp_capture_bind_fd(void __user *arg)
 {
@@ -397,6 +428,9 @@ long udp_capture_bind_fd(void __user *arg)
         ret = -ESRCH;
         goto failed;
     }
+#if LINUX_VERSION_CODE < KERNEL_VERSION(4, 17, 0)
+    file = udp_get_task_file_414(task, (unsigned int)req.target_fd);
+#else
     if (!g_udp_get_task_file)
         g_udp_get_task_file = (void *)kallsyms_lookup_name("fget_task");
     if (!g_udp_file_socket)
@@ -406,11 +440,16 @@ long udp_capture_bind_fd(void __user *arg)
         goto failed;
     }
     file = udp_get_task_file(task, (unsigned int)req.target_fd);
+#endif
     if (!file) {
         ret = -EBADF;
         goto failed;
     }
+#if LINUX_VERSION_CODE < KERNEL_VERSION(4, 17, 0)
+    socket = udp_file_socket_414(file);
+#else
     socket = udp_file_socket(file);
+#endif
     sk = socket ? READ_ONCE(socket->sk) : NULL;
     if (!sk || socket->type != SOCK_DGRAM ||
         READ_ONCE(sk->sk_protocol) != IPPROTO_UDP ||
