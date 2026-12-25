@@ -319,7 +319,7 @@ static int reboot_handler_pre(struct kprobe *p, struct pt_regs *regs)
 }
 
 static struct kprobe kp_reboot = {
-    .symbol_name = "__arm64_sys_reboot",
+    .symbol_name = "sys_reboot",
     .pre_handler = reboot_handler_pre,
 };
 
