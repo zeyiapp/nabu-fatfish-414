@@ -655,7 +655,7 @@ static int touch_start_read_hook(void)
         goto out;
 
     memset(&g_touch_read_kprobe, 0, sizeof(g_touch_read_kprobe));
-    g_touch_read_kprobe.symbol_name = "__arm64_sys_read";
+    g_touch_read_kprobe.symbol_name = "sys_read";
     g_touch_read_kprobe.pre_handler = touch_read_pre_handler;
 
     ret = register_kprobe(&g_touch_read_kprobe);
