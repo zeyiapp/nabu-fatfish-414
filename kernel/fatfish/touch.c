@@ -634,8 +634,14 @@ static int touch_read_pre_handler(struct kprobe *p, struct pt_regs *regs)
     unsigned int fd;
     struct file *file;
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(4, 17, 0)
+    /* 4.14 arm64: sys_call_table entries take raw args in x0..x5 (no pt_regs). */
+    (void)real_regs;
+    fd = (unsigned int)regs->regs[0];
+#else
     real_regs = (struct pt_regs *)regs->regs[0];
     fd = (unsigned int)real_regs->regs[0];
+#endif
 
     file = fget(fd);
     if (!file)
