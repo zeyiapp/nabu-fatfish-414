@@ -557,7 +557,7 @@ static int __init mod_init(void)
     if (ret < 0)
         /* Core clients remain usable; SF startup requires the active-probe
          * capability and reports the normal reboot-required message. */
-        pr_warn("SurfaceFlinger AVC capability unavailable: %d\n", ret);
+        pr_debug("SurfaceFlinger AVC capability unavailable: %d\n", ret);
 
     syscall_ret = syscall_hook_init();
     if (syscall_ret < 0)
@@ -569,7 +569,7 @@ static int __init mod_init(void)
     if (!IS_ENABLED(CONFIG_MODULE_UNLOAD) || IS_ENABLED(CONFIG_TASKS_RCU))
         reboot_ret = register_kprobe(&kp_reboot);
     if (reboot_ret < 0) {
-        pr_warn("failed to register kprobe on reboot: %d\n", reboot_ret);
+        pr_debug("failed to register kprobe on reboot: %d\n", reboot_ret);
     } else {
         g_reboot_kprobe_registered = 1;
     }
@@ -584,7 +584,7 @@ static int __init mod_init(void)
 
     ret = syscall_cpu_clock_init();
     if (ret < 0)
-        pr_warn("CPU-clock mitigation unavailable: %d\n", ret);
+        pr_debug("CPU-clock mitigation unavailable: %d\n", ret);
 
     (void)kgsl_hide_init();
 
