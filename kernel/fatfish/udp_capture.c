@@ -81,6 +81,7 @@ static u64 g_udp_overflow;
 static u64 g_udp_captured;
 static u64 dfm_dbg_udpq_total, dfm_dbg_udpq_pass, dfm_dbg_udpq_fail;
 static u64 dfm_dbg_udpq_tf, dfm_dbg_udpq_uf, dfm_dbg_udpq_bf;
+static u64 dfm_dbg_udpq_fillfail, dfm_dbg_udpq_fproto, dfm_dbg_udp_drained;
 static u32 g_udp_head;
 static u32 g_udp_tail;
 static u32 g_udp_count;
@@ -207,8 +208,12 @@ static int udp_rcv_one_pre(struct kprobe *p, struct pt_regs *regs)
      * Configuration changes unregister/drain the probe before updating it. */
     scratch = this_cpu_ptr(&g_udp_scratch);
     slot = *scratch;
-    if (udp_fill_packet(skb, slot))
+    if (udp_fill_packet(skb, slot)) {
+        dfm_dbg_udpq_fillfail++;
+        if (!skb || skb->protocol != htons(ETH_P_IP))
+            dfm_dbg_udpq_fproto++;
         return 0;
+    }
     slot->sock_uid = g_udp_uid;
 
     spin_lock_irqsave(&g_udp_lock, flags);
@@ -391,6 +396,7 @@ long udp_capture_init(void __user *arg)
     mutex_unlock(&g_udp_init_lock);
     dfm_dbg_udpq_total = dfm_dbg_udpq_pass = dfm_dbg_udpq_fail = 0;
     dfm_dbg_udpq_tf = dfm_dbg_udpq_uf = dfm_dbg_udpq_bf = 0;
+    dfm_dbg_udpq_fillfail = dfm_dbg_udpq_fproto = dfm_dbg_udp_drained = 0;
     return 0;
 failed:
     put_pid(identity);
@@ -537,6 +543,7 @@ static long udp_capture_drain(struct udp_cap_read_req *req,
         g_udp_count--;
         n++;
     }
+    dfm_dbg_udp_drained += n;
     req->out_count = n;
     req->overflow = g_udp_overflow;
     req->captured = g_udp_captured;
@@ -624,6 +631,12 @@ long udp_capture_stop(void)
             (unsigned long long)dfm_dbg_udpq_tf,
             (unsigned long long)dfm_dbg_udpq_uf,
             (unsigned long long)dfm_dbg_udpq_bf);
+    pr_info("dfm-dbg udpq2: captured=%llu overflow=%llu ring=%u drained=%llu fillfail=%llu fproto=%llu\n",
+            (unsigned long long)g_udp_captured,
+            (unsigned long long)g_udp_overflow, g_udp_count,
+            (unsigned long long)dfm_dbg_udp_drained,
+            (unsigned long long)dfm_dbg_udpq_fillfail,
+            (unsigned long long)dfm_dbg_udpq_fproto);
     return 0;
 }
 
