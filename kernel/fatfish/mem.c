@@ -718,6 +718,21 @@ long mem_get_thread_tids(void __user *arg)
     if (req.out_total == 0)
         return -ESRCH;
 
+    {
+        static int dfm_dbg_tt_n;
+        if (dfm_dbg_tt_n < 5) {
+            int di;
+            dfm_dbg_tt_n++;
+            pr_info("dfm-dbg ttids: comm=%s count=%u total=%u\n",
+                    req.comm, req.out_count, req.out_total);
+            for (di = 0; di < req.out_count && di < 8; di++)
+                pr_info("dfm-dbg ttids[%d]: tid=%d flags=%u exec=%llu\n",
+                        di, req.out_threads[di].tid,
+                        req.out_threads[di].flags,
+                        (unsigned long long)req.out_threads[di].exec_ns);
+        }
+    }
+
     if (copy_to_user(arg, &req, sizeof(req)))
         return -EFAULT;
 
@@ -1766,8 +1781,16 @@ long mem_read_cache(void __user *arg)
     ret = access_remote_vm_nc_cache(req.pid, req.addr, (char __user *)req.buf, req.size, 0);
     if (ret < 0)
         return ret;
-    if ((uint64_t)ret != req.size)
+    if ((uint64_t)ret != req.size) {
+        static int dfm_dbg_rc_n;
+        if (dfm_dbg_rc_n < 40) {
+            dfm_dbg_rc_n++;
+            pr_info("dfm-dbg read_cache short: pid=%d addr=0x%llx size=%llu got=%lld\n",
+                    req.pid, (unsigned long long)req.addr,
+                    (unsigned long long)req.size, (long long)ret);
+        }
         return -EFAULT;
+    }
 
     return 0;
 }
