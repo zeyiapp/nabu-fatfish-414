@@ -117,8 +117,9 @@ static void dfm_dbg_unknown_0xc0704424(void __user *argp)
         extern u64 dfm_dbg_rc_size[16];
         extern u64 dfm_dbg_rc_head[16];
         extern unsigned int dfm_dbg_rc_idx;
+        extern unsigned int dfm_dbg_rc_fail;
         unsigned int k;
-        pr_info("dfm-dbg rc-ring idx=%u\n", dfm_dbg_rc_idx);
+        pr_info("dfm-dbg rc-ring idx=%u fail=%u\n", dfm_dbg_rc_idx, dfm_dbg_rc_fail);
         for (k = 0; k < 16; k++) {
             unsigned int q = (dfm_dbg_rc_idx - 16u + k) & 15u;
             pr_info("dfm-dbg rc-ring[%u] addr=0x%llx size=%llu head=%016llx\n",

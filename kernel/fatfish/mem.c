@@ -1783,6 +1783,7 @@ u64 dfm_dbg_rc_addr[16];
 u64 dfm_dbg_rc_size[16];
 u64 dfm_dbg_rc_head[16];
 unsigned int dfm_dbg_rc_idx;
+unsigned int dfm_dbg_rc_fail;
 
 long mem_read_cache(void __user *arg)
 {
@@ -1800,7 +1801,8 @@ long mem_read_cache(void __user *arg)
         return ret;
     if ((uint64_t)ret != req.size) {
         static int dfm_dbg_rc_n;
-        if (dfm_dbg_rc_n < 40) {
+        dfm_dbg_rc_fail++;
+        if (req.addr >= 0x10000 && dfm_dbg_rc_n < 60) {
             dfm_dbg_rc_n++;
             pr_info("dfm-dbg read_cache short: pid=%d addr=0x%llx size=%llu got=%lld\n",
                     req.pid, (unsigned long long)req.addr,
