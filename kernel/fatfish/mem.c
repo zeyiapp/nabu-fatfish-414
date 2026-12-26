@@ -863,8 +863,21 @@ long mem_get_thread_stack(void __user *arg)
     }
 #else
     for (vma = mm->mmap; vma; vma = vma->vm_next) {
+#ifdef DFM_ANON_VMA_NAME_414
+        /* 4.14 anon_name is a user pointer: reading it via access_remote_vm
+         * takes mmap_sem again while we already hold it -> recursive down_read
+         * deadlocks when a writer queues.  Match the VMA containing this
+         * thread's TLS instead (stack_and_tls:<tid> is the TLS VMA). */
+        if (vma->vm_file ||
+            (vma->vm_flags & (VM_READ | VM_WRITE)) != (VM_READ | VM_WRITE))
+            continue;
+        if (!(tls >= (unsigned long)vma->vm_start &&
+              tls < (unsigned long)vma->vm_end))
+            continue;
+#else
         if (!mem_is_named_thread_stack_vma(vma, expected_name))
             continue;
+#endif
         if (!found) {
             low = vma->vm_start;
             high = vma->vm_end;
