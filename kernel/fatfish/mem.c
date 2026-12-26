@@ -724,7 +724,38 @@ long mem_get_thread_tids(void __user *arg)
     return 0;
 }
 
-#ifdef CONFIG_ANON_VMA_NAME
+/* 4.14 Android backport has vma->anon_name as a plain const char __user *
+ * (no CONFIG_ANON_VMA_NAME symbol, no struct anon_vma_name). */
+#if !defined(CONFIG_ANON_VMA_NAME) && LINUX_VERSION_CODE < KERNEL_VERSION(5, 7, 0)
+#define DFM_ANON_VMA_NAME_414 1
+#endif
+#if defined(CONFIG_ANON_VMA_NAME) || defined(DFM_ANON_VMA_NAME_414)
+#define DFM_HAS_ANON_VMA_NAME 1
+#endif
+
+#ifdef DFM_HAS_ANON_VMA_NAME
+#ifdef DFM_ANON_VMA_NAME_414
+static bool mem_is_named_thread_stack_vma(struct vm_area_struct *vma,
+                                          const char *expected_name)
+{
+    const char __user *uname = vma_get_anon_name(vma);
+    char buf[48];
+    int n;
+
+    if (vma->vm_file)
+        return false;
+    if ((vma->vm_flags & (VM_READ | VM_WRITE)) != (VM_READ | VM_WRITE))
+        return false;
+    if (!uname)
+        return false;
+    n = access_remote_vm(vma->vm_mm, (unsigned long)uname,
+                         buf, sizeof(buf) - 1, 0);
+    if (n <= 0)
+        return false;
+    buf[n] = '\0';
+    return strcmp(buf, expected_name) == 0;
+}
+#else
 static bool mem_is_named_thread_stack_vma(struct vm_area_struct *vma,
                                           const char *expected_name)
 {
@@ -742,11 +773,12 @@ static bool mem_is_named_thread_stack_vma(struct vm_area_struct *vma,
     return anon_name && strcmp(anon_name->name, expected_name) == 0;
 }
 #endif
+#endif
 
 long mem_get_thread_stack(void __user *arg)
 {
     struct mem_get_thread_stack_req req;
-#ifdef CONFIG_ANON_VMA_NAME
+#ifdef DFM_HAS_ANON_VMA_NAME
     struct task_struct *task;
     struct mm_struct *mm;
     struct vm_area_struct *vma;
@@ -768,7 +800,7 @@ long mem_get_thread_stack(void __user *arg)
     req.out_high = 0;
     req.out_tls = 0;
 
-#ifndef CONFIG_ANON_VMA_NAME
+#ifndef DFM_HAS_ANON_VMA_NAME
     return -EOPNOTSUPP;
 #else
     task = mem_find_get_task(req.tid);
