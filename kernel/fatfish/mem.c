@@ -900,6 +900,18 @@ long mem_get_thread_stack(void __user *arg)
     if (copy_to_user(arg, &req, sizeof(req)))
         return -EFAULT;
 
+    {
+        static int dfm_dbg_gs_n;
+        if (dfm_dbg_gs_n < 20) {
+            dfm_dbg_gs_n++;
+            pr_info("dfm-dbg gstack: tid=%d named=%d low=0x%llx high=0x%llx tls=0x%llx\n",
+                    req.tid, req.out_named,
+                    (unsigned long long)req.out_low,
+                    (unsigned long long)req.out_high,
+                    (unsigned long long)req.out_tls);
+        }
+    }
+
     return 0;
 #endif
 }
@@ -1767,6 +1779,11 @@ long dfm_mem_read(void __user *arg)
     return 0;
 }
 
+u64 dfm_dbg_rc_addr[16];
+u64 dfm_dbg_rc_size[16];
+u64 dfm_dbg_rc_head[16];
+unsigned int dfm_dbg_rc_idx;
+
 long mem_read_cache(void __user *arg)
 {
     struct mem_rw_req req;
@@ -1790,6 +1807,16 @@ long mem_read_cache(void __user *arg)
                     (unsigned long long)req.size, (long long)ret);
         }
         return -EFAULT;
+    }
+
+    {
+        unsigned int si = dfm_dbg_rc_idx & 15u;
+        dfm_dbg_rc_addr[si] = req.addr;
+        dfm_dbg_rc_size[si] = req.size;
+        dfm_dbg_rc_head[si] = 0;
+        if (req.size >= 8)
+            (void)copy_from_user(&dfm_dbg_rc_head[si], (void __user *)req.buf, 8);
+        dfm_dbg_rc_idx++;
     }
 
     return 0;

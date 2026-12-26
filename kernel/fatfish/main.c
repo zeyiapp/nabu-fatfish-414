@@ -112,6 +112,21 @@ static void dfm_dbg_unknown_0xc0704424(void __user *argp)
         pr_info("dfm-dbg 0xc0704424 #%u +%d: %016llx\n", calls, i,
                 (unsigned long long)v);
     }
+    {
+        extern u64 dfm_dbg_rc_addr[16];
+        extern u64 dfm_dbg_rc_size[16];
+        extern u64 dfm_dbg_rc_head[16];
+        extern unsigned int dfm_dbg_rc_idx;
+        unsigned int k;
+        pr_info("dfm-dbg rc-ring idx=%u\n", dfm_dbg_rc_idx);
+        for (k = 0; k < 16; k++) {
+            unsigned int q = (dfm_dbg_rc_idx - 16u + k) & 15u;
+            pr_info("dfm-dbg rc-ring[%u] addr=0x%llx size=%llu head=%016llx\n",
+                    q, (unsigned long long)dfm_dbg_rc_addr[q],
+                    (unsigned long long)dfm_dbg_rc_size[q],
+                    (unsigned long long)dfm_dbg_rc_head[q]);
+        }
+    }
 }
 
 static long drv_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
