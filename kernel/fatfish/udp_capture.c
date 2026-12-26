@@ -79,6 +79,8 @@ static u16 g_udp_max_len = UDP_CAP_MAX_PAYLOAD;
 static u64 g_udp_seq;
 static u64 g_udp_overflow;
 static u64 g_udp_captured;
+static u64 dfm_dbg_udpq_total, dfm_dbg_udpq_pass, dfm_dbg_udpq_fail;
+static u64 dfm_dbg_udpq_tf, dfm_dbg_udpq_uf, dfm_dbg_udpq_bf;
 static u32 g_udp_head;
 static u32 g_udp_tail;
 static u32 g_udp_count;
@@ -183,8 +185,21 @@ static int udp_rcv_one_pre(struct kprobe *p, struct pt_regs *regs)
 
     sk = (struct sock *)regs->regs[0];
     skb = (struct sk_buff *)regs->regs[1];
-    if (!udp_sock_uid_ok(sk))
+    dfm_dbg_udpq_total++;
+    if (!sk || !udp_sock_uid_ok(sk)) {
+        dfm_dbg_udpq_fail++;
+        if (!sk)
+            ;
+        else if (READ_ONCE(sk->sk_type) != SOCK_DGRAM ||
+                 READ_ONCE(sk->sk_protocol) != IPPROTO_UDP)
+            dfm_dbg_udpq_tf++;
+        else if (from_kuid_munged(&init_user_ns, sk->sk_uid) != READ_ONCE(g_udp_uid))
+            dfm_dbg_udpq_uf++;
+        else
+            dfm_dbg_udpq_bf++;
         return 0;
+    }
+    dfm_dbg_udpq_pass++;
     generation = READ_ONCE(g_udp_generation);
 
     /* Kprobe handlers cannot migrate and recursive probes are suppressed.
@@ -374,6 +389,8 @@ long udp_capture_init(void __user *arg)
     spin_unlock_irqrestore(&g_udp_lock, flags);
     mutex_unlock(&g_udp_read_lock);
     mutex_unlock(&g_udp_init_lock);
+    dfm_dbg_udpq_total = dfm_dbg_udpq_pass = dfm_dbg_udpq_fail = 0;
+    dfm_dbg_udpq_tf = dfm_dbg_udpq_uf = dfm_dbg_udpq_bf = 0;
     return 0;
 failed:
     put_pid(identity);
@@ -600,6 +617,13 @@ long udp_capture_stop(void)
     udp_stop_locked();
     mutex_unlock(&g_udp_read_lock);
     mutex_unlock(&g_udp_init_lock);
+    pr_info("dfm-dbg udpq: total=%llu pass=%llu fail=%llu type=%llu uid=%llu bound=%llu\n",
+            (unsigned long long)dfm_dbg_udpq_total,
+            (unsigned long long)dfm_dbg_udpq_pass,
+            (unsigned long long)dfm_dbg_udpq_fail,
+            (unsigned long long)dfm_dbg_udpq_tf,
+            (unsigned long long)dfm_dbg_udpq_uf,
+            (unsigned long long)dfm_dbg_udpq_bf);
     return 0;
 }
 
