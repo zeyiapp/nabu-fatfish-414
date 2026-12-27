@@ -1763,6 +1763,8 @@ struct kgsl_flags_slot {
 static DEFINE_MUTEX(g_kgsl_flags_lock);
 static struct kgsl_flags_slot g_kgsl_flags_slots[KGSL_FLAGS_SLOTS];
 static u32 g_kgsl_flags_next_handle = 1;
+static int g_kgsl_dbg_cnt;
+#define KDBG(fmt, ...) do { if (g_kgsl_dbg_cnt < 24) { g_kgsl_dbg_cnt++; pr_info("dfm-dbg kflags: " fmt, ##__VA_ARGS__); } } while (0)
 
 static struct kgsl_flags_slot *kgsl_flags_find_locked(struct file *filp, u32 handle)
 {
@@ -1807,29 +1809,40 @@ static long kgsl_flags_arm(struct file *filp, unsigned char *b)
     typedef void *(*find_id_fn_t)(void *, unsigned int);
     static find_id_fn_t find_id;
 
+    KDBG("arm in: pid=%d fd=%u gid=%u z20=%u\n", pid, fd, gid, z20);
     if (pid < 1 || (s32)fd < 0 || !gid || z20)
         return -EINVAL;
     file = kgsl_target_file(pid, fd, &fail_stage);
+    KDBG("target_file=%px err=%ld fail=%u\n", file, IS_ERR(file) ? PTR_ERR(file) : 0L, fail_stage);
     if (IS_ERR(file))
         return PTR_ERR(file);
     ret = kgsl_get_runtime(file, &layout, NULL);
+    KDBG("get_runtime=%d proc_off=%u\n", ret, ret ? 0 : layout.process_priv_offset);
     if (ret) { fput(file); return ret; }
     dev_priv = READ_ONCE(file->private_data);
+    KDBG("dev_priv=%px\n", dev_priv);
     if (!dev_priv) { fput(file); return -EINVAL; }
     priv = NULL;
     if (copy_from_kernel_nofault(&priv, (char *)dev_priv + layout.process_priv_offset,
                                  sizeof(priv)) || !priv) { fput(file); return -EINVAL; }
+    KDBG("priv=%px\n", priv);
     if (!find_id)
         find_id = (find_id_fn_t)kgsl_callable_symbol("kgsl_sharedmem_find_id");
+    KDBG("find_id=%px\n", find_id);
     if (!find_id) { fput(file); return -EOPNOTSUPP; }
     entry = find_id(priv, gid);
+    KDBG("entry=%px\n", entry);
     if (!entry) { fput(file); return -ENOENT; }
     memcpy(&eid, (char *)entry + 176, 4);
+    KDBG("eid=%u want=%u\n", eid, gid);
     if (eid != gid) { fput(file); return -EINVAL; }
     memcpy(&flags, (char *)entry + 96, 8);
     memcpy(&gpuaddr, (char *)entry + 32, 8);
     memcpy(&size, (char *)entry + 48, 8);
     memcpy(&useraddr, (char *)entry + 24, 8);
+    KDBG("flags=%llx gpuaddr=%llx size=%llu useraddr=%llx\n",
+         (unsigned long long)flags, (unsigned long long)gpuaddr,
+         (unsigned long long)size, (unsigned long long)useraddr);
     fput(file);
 
     mutex_lock(&g_kgsl_flags_lock);
