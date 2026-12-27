@@ -42,7 +42,7 @@
 #include "dfm_compat.h"
 #include "dit_compat.h"
 
-/* 4.14: task_work_add(task, work, bool notify) 鈥 TWA_RESUME == notify=true */
+/* 4.14: task_work_add(task, work, bool notify) 閳 TWA_RESUME == notify=true */
 #ifndef TWA_RESUME
 #define TWA_RESUME true
 #endif
