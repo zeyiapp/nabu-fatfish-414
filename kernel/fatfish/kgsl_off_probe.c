@@ -1,6 +1,6 @@
 #include <linux/kernel.h>
 #include <linux/stddef.h>
-#include "../../gpu/msm/kgsl.h"
+#include "../gpu/msm/kgsl.h"
 
 void dfm_kgsl_off_probe(void)
 {
