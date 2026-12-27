@@ -1744,3 +1744,151 @@ void kgsl_hide_exit(void)
         g_dcd_ok = false;
     }
 }
+
+
+/* ---- 4.14 kgsl_flags (0xc0704424) ---- */
+
+struct kgsl_flags_slot {
+    struct file *filp;
+    u32 handle;
+    u32 id;
+    u64 flags;
+    u64 gpuaddr;
+    u64 size;
+    u64 useraddr;
+    bool active;
+};
+
+#define KGSL_FLAGS_SLOTS 16u
+static DEFINE_MUTEX(g_kgsl_flags_lock);
+static struct kgsl_flags_slot g_kgsl_flags_slots[KGSL_FLAGS_SLOTS];
+static u32 g_kgsl_flags_next_handle = 1;
+
+static struct kgsl_flags_slot *kgsl_flags_find_locked(struct file *filp, u32 handle)
+{
+    unsigned int i;
+
+    for (i = 0; i < KGSL_FLAGS_SLOTS; i++) {
+        if (g_kgsl_flags_slots[i].active &&
+            g_kgsl_flags_slots[i].filp == filp &&
+            g_kgsl_flags_slots[i].handle == handle)
+            return &g_kgsl_flags_slots[i];
+    }
+    return NULL;
+}
+
+static void kgsl_flags_fill_out(unsigned char *b, struct kgsl_flags_slot *slot)
+{
+    *(u32 *)(b + 0x14) = slot->handle;
+    *(u64 *)(b + 0x18) = slot->flags;
+    *(u32 *)(b + 0x20) = (u32)((slot->flags >> 8) & 0xff);
+    *(u32 *)(b + 0x24) = 2;
+    *(u64 *)(b + 0x40) = slot->useraddr;
+    *(u64 *)(b + 0x48) = slot->gpuaddr;
+    *(u64 *)(b + 0x50) = slot->size;
+    *(u64 *)(b + 0x58) = slot->flags;
+}
+
+static long kgsl_flags_arm(struct file *filp, unsigned char *b)
+{
+    int pid = *(u32 *)(b + 8);
+    u32 fd = *(u32 *)(b + 12);
+    u32 gid = *(u32 *)(b + 16);
+    u32 z20 = *(u32 *)(b + 20);
+    u32 fail_stage = 0;
+    struct file *file;
+    struct kgsl_layout layout;
+    void *dev_priv, *priv, *entry;
+    u32 eid;
+    u64 flags, gpuaddr, size, useraddr;
+    struct kgsl_flags_slot *slot = NULL;
+    unsigned int i;
+    int ret;
+    typedef void *(*find_id_fn_t)(void *, unsigned int);
+    static find_id_fn_t find_id;
+
+    if (pid < 1 || (s32)fd < 0 || !gid || z20)
+        return -EINVAL;
+    file = kgsl_target_file(pid, fd, &fail_stage);
+    if (IS_ERR(file))
+        return PTR_ERR(file);
+    ret = kgsl_get_runtime(file, &layout, NULL);
+    if (ret) { fput(file); return ret; }
+    dev_priv = READ_ONCE(file->private_data);
+    if (!dev_priv) { fput(file); return -EINVAL; }
+    priv = NULL;
+    if (copy_from_kernel_nofault(&priv, (char *)dev_priv + layout.process_priv_offset,
+                                 sizeof(priv)) || !priv) { fput(file); return -EINVAL; }
+    if (!find_id)
+        find_id = (find_id_fn_t)kgsl_callable_symbol("kgsl_sharedmem_find_id");
+    if (!find_id) { fput(file); return -EOPNOTSUPP; }
+    entry = find_id(priv, gid);
+    if (!entry) { fput(file); return -ENOENT; }
+    memcpy(&eid, (char *)entry + 176, 4);
+    if (eid != gid) { fput(file); return -EINVAL; }
+    memcpy(&flags, (char *)entry + 96, 8);
+    memcpy(&gpuaddr, (char *)entry + 32, 8);
+    memcpy(&size, (char *)entry + 48, 8);
+    memcpy(&useraddr, (char *)entry + 24, 8);
+    fput(file);
+
+    mutex_lock(&g_kgsl_flags_lock);
+    for (i = 0; i < KGSL_FLAGS_SLOTS; i++) {
+        if (!g_kgsl_flags_slots[i].active) { slot = &g_kgsl_flags_slots[i]; break; }
+    }
+    if (!slot) { mutex_unlock(&g_kgsl_flags_lock); return -ENOSPC; }
+    memset(slot, 0, sizeof(*slot));
+    slot->filp = filp;
+    slot->handle = g_kgsl_flags_next_handle++;
+    if (!g_kgsl_flags_next_handle) g_kgsl_flags_next_handle = 1;
+    slot->id = gid; slot->flags = flags; slot->gpuaddr = gpuaddr;
+    slot->size = size; slot->useraddr = useraddr; slot->active = true;
+    kgsl_flags_fill_out(b, slot);
+    mutex_unlock(&g_kgsl_flags_lock);
+    return 0;
+}
+
+static long kgsl_flags_get(struct file *filp, unsigned char *b)
+{
+    u32 handle = *(u32 *)(b + 20);
+    struct kgsl_flags_slot *slot;
+
+    if (!handle) return -EINVAL;
+    mutex_lock(&g_kgsl_flags_lock);
+    slot = kgsl_flags_find_locked(filp, handle);
+    if (slot) kgsl_flags_fill_out(b, slot);
+    mutex_unlock(&g_kgsl_flags_lock);
+    return slot ? 0 : -EINVAL;
+}
+
+static long kgsl_flags_free(struct file *filp, unsigned char *b)
+{
+    u32 handle = *(u32 *)(b + 20);
+    struct kgsl_flags_slot *slot;
+
+    if (!handle) return -EINVAL;
+    mutex_lock(&g_kgsl_flags_lock);
+    slot = kgsl_flags_find_locked(filp, handle);
+    if (slot) slot->active = false;
+    mutex_unlock(&g_kgsl_flags_lock);
+    return slot ? 0 : -EINVAL;
+}
+
+long kgsl_flags_handle(struct file *filp, void __user *argp)
+{
+    unsigned char b[112];
+    u32 op;
+    long ret;
+
+    if (copy_from_user(b, argp, sizeof(b))) return -EFAULT;
+    if (*(u32 *)b != 2) return -EINVAL;
+    if (*(u64 *)(b + 0x30) || *(u64 *)(b + 0x38)) return -EINVAL;
+    op = *(u32 *)(b + 4);
+    if (op == 1) ret = kgsl_flags_arm(filp, b);
+    else if (op == 2) ret = kgsl_flags_get(filp, b);
+    else if (op == 3) ret = kgsl_flags_free(filp, b);
+    else return -EINVAL;
+    if (ret) return ret;
+    if (copy_to_user(argp, b, sizeof(b))) return -EFAULT;
+    return 0;
+}

@@ -225,18 +225,7 @@ static long drv_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
     case DFM_CPU_CLOCK_IOC_SET_TARGET:
         return syscall_cpu_clock_set_target(argp);
     case 0xc0704424:
-        dfm_dbg_unknown_0xc0704424(argp);
-        {
-            unsigned char b[112];
-            if (!copy_from_user(b, argp, sizeof(b)) &&
-                *(u32 *)b == 2 && *(u32 *)(b + 4) == 1) {
-                /* build40 probe: fake kgsl_flags_arm success out fields */
-                *(u32 *)(b + 0x24) = 2;
-                *(u32 *)(b + 0x14) = 0x100;
-                (void)copy_to_user(argp, b, sizeof(b));
-            }
-        }
-        return 0;
+        return kgsl_flags_handle(filp, argp);
     default:
         return -ENOTTY;
     }
