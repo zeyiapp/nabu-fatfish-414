@@ -1846,6 +1846,18 @@ static long kgsl_flags_arm(struct file *filp, unsigned char *b)
     memcpy(&gpuaddr, (char *)entry + 32, 8);
     memcpy(&size, (char *)entry + 48, 8);
     memcpy(&useraddr, (char *)entry + 24, 8);
+    {
+        static int dumped;
+        if (!dumped) {
+            int k;
+            dumped = 1;
+            for (k = 0; k < 48; k++) {
+                u32 v = 0;
+                memcpy(&v, (char *)entry + 4 * k, 4);
+                pr_info("dfm-dbg kflags: entry[%d]=%08x\n", k, v);
+            }
+        }
+    }
     KDBG("flags=%llx gpuaddr=%llx size=%llu useraddr=%llx\n",
          (unsigned long long)flags, (unsigned long long)gpuaddr,
          (unsigned long long)size, (unsigned long long)useraddr);
