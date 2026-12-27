@@ -1872,9 +1872,11 @@ static long kgsl_flags_get(struct file *filp, unsigned char *b)
     u32 handle = *(u32 *)(b + 20);
     struct kgsl_flags_slot *slot;
 
+    KDBG("get handle=%u\n", handle);
     if (!handle) return -EINVAL;
     mutex_lock(&g_kgsl_flags_lock);
     slot = kgsl_flags_find_locked(filp, handle);
+    KDBG("get found=%d\n", slot ? 1 : 0);
     if (slot) kgsl_flags_fill_out(b, slot);
     mutex_unlock(&g_kgsl_flags_lock);
     return slot ? 0 : -EINVAL;
