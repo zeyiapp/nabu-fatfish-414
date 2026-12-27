@@ -1781,14 +1781,20 @@ static struct kgsl_flags_slot *kgsl_flags_find_locked(struct file *filp, u32 han
 
 static void kgsl_flags_fill_out(unsigned char *b, struct kgsl_flags_slot *slot)
 {
+    /* mirror the 5.10 success-path out writes (from kgsl_flags_arm disasm):
+     *   +0x14 handle; +0x18 x9; +0x20 (x9>>8)&0xff; +0x24 = 2;
+     *   +0x40..+0x68 = the 5 u64 values read from the entry (latter = id)
+     * With the 4.14 layout mapping the u64 "flags-class" read lands in x9. */
     *(u32 *)(b + 0x14) = slot->handle;
     *(u64 *)(b + 0x18) = slot->flags;
     *(u32 *)(b + 0x20) = (u32)((slot->flags >> 8) & 0xff);
     *(u32 *)(b + 0x24) = 2;
-    *(u64 *)(b + 0x40) = slot->useraddr;
-    *(u64 *)(b + 0x48) = slot->gpuaddr;
-    *(u64 *)(b + 0x50) = slot->size;
-    *(u64 *)(b + 0x58) = slot->flags;
+    *(u64 *)(b + 0x40) = slot->size;
+    *(u64 *)(b + 0x48) = slot->flags;
+    *(u64 *)(b + 0x50) = slot->useraddr;
+    *(u64 *)(b + 0x58) = 0;
+    *(u64 *)(b + 0x60) = 0;
+    *(u64 *)(b + 0x68) = slot->id;
 }
 
 static long kgsl_flags_arm(struct file *filp, unsigned char *b)
