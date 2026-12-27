@@ -1799,7 +1799,6 @@ static long kgsl_flags_arm(struct file *filp, unsigned char *b)
     u32 z20 = *(u32 *)(b + 20);
     u32 fail_stage = 0;
     struct file *file;
-    struct kgsl_layout layout;
     void *dev_priv, *priv, *entry;
     u32 eid;
     u64 flags, gpuaddr, size, useraddr;
@@ -1816,19 +1815,15 @@ static long kgsl_flags_arm(struct file *filp, unsigned char *b)
     KDBG("target_file=%px err=%ld fail=%u\n", file, IS_ERR(file) ? PTR_ERR(file) : 0L, fail_stage);
     if (IS_ERR(file))
         return PTR_ERR(file);
-    {
-        enum kgsl_peek_fail_stage fs = 0;
-
-        ret = kgsl_get_runtime(file, &layout, &fs);
-        KDBG("get_runtime=%d fs=%d proc_off=%u\n", ret, (int)fs,
-             ret ? 0 : layout.process_priv_offset);
-    }
-    if (ret) { fput(file); return ret; }
+    /* 4.14: kgsl_get_runtime's symbol/layout decode expects 5.10 symbols
+     * (idr_alloc/idr_find are gone from 4.14 kallsyms -> fs=3).  Use the
+     * measured 4.14 offset: struct kgsl_device_private { device; process_priv; }
+     * => process_priv is the 2nd pointer, +8. */
     dev_priv = READ_ONCE(file->private_data);
     KDBG("dev_priv=%px\n", dev_priv);
     if (!dev_priv) { fput(file); return -EINVAL; }
     priv = NULL;
-    if (copy_from_kernel_nofault(&priv, (char *)dev_priv + layout.process_priv_offset,
+    if (copy_from_kernel_nofault(&priv, (char *)dev_priv + 8,
                                  sizeof(priv)) || !priv) { fput(file); return -EINVAL; }
     KDBG("priv=%px\n", priv);
     if (!find_id)
