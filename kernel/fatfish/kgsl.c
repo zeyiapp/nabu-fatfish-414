@@ -1792,7 +1792,7 @@ static void kgsl_flags_fill_out(unsigned char *b, struct kgsl_flags_slot *slot)
     *(u64 *)(b + 0x40) = slot->size;
     *(u64 *)(b + 0x48) = slot->flags;
     *(u64 *)(b + 0x50) = slot->useraddr;
-    *(u64 *)(b + 0x58) = 0;
+    *(u64 *)(b + 0x58) = slot->gpuaddr;
     *(u64 *)(b + 0x60) = 0;
     *(u64 *)(b + 0x68) = slot->id;
 }
