@@ -1779,20 +1779,28 @@ static struct kgsl_flags_slot *kgsl_flags_find_locked(struct file *filp, u32 han
     return NULL;
 }
 
+static int kflags_mode;
+module_param(kflags_mode, int, 0644);
+MODULE_PARM_DESC(kflags_mode, "kgsl_flags out layout mode (runtime switch)");
+
 static void kgsl_flags_fill_out(unsigned char *b, struct kgsl_flags_slot *slot)
 {
-    /* mirror the 5.10 success-path out writes (from kgsl_flags_arm disasm):
-     *   +0x14 handle; +0x18 x9; +0x20 (x9>>8)&0xff; +0x24 = 2;
-     *   +0x40..+0x68 = the 5 u64 values read from the entry (latter = id)
-     * With the 4.14 layout mapping the u64 "flags-class" read lands in x9. */
+    u64 x9 = (kflags_mode & 1) ? slot->gpuaddr : slot->flags;
+    u64 f0, f1, f2, f3;
+
+    if (kflags_mode < 2) {
+        f0 = slot->size; f1 = x9; f2 = slot->useraddr; f3 = slot->gpuaddr;
+    } else {
+        f0 = slot->gpuaddr; f1 = slot->flags; f2 = slot->size; f3 = slot->useraddr;
+    }
     *(u32 *)(b + 0x14) = slot->handle;
-    *(u64 *)(b + 0x18) = slot->flags;
-    *(u32 *)(b + 0x20) = (u32)((slot->flags >> 8) & 0xff);
+    *(u64 *)(b + 0x18) = x9;
+    *(u32 *)(b + 0x20) = (u32)((x9 >> 8) & 0xff);
     *(u32 *)(b + 0x24) = 2;
-    *(u64 *)(b + 0x40) = slot->size;
-    *(u64 *)(b + 0x48) = slot->flags;
-    *(u64 *)(b + 0x50) = slot->useraddr;
-    *(u64 *)(b + 0x58) = slot->gpuaddr;
+    *(u64 *)(b + 0x40) = f0;
+    *(u64 *)(b + 0x48) = f1;
+    *(u64 *)(b + 0x50) = f2;
+    *(u64 *)(b + 0x58) = f3;
     *(u64 *)(b + 0x60) = 0;
     *(u64 *)(b + 0x68) = slot->id;
 }
