@@ -1810,6 +1810,16 @@ long mem_read_cache(void __user *arg)
         return -EINVAL;
 
     ret = access_remote_vm_nc_cache(req.pid, req.addr, (char __user *)req.buf, req.size, 0);
+    {
+        static int dfm_dbg_rng_n;
+        if (dfm_dbg_rng_n < 240 &&
+            req.addr >= 0x7696000000ULL && req.addr < 0x7697000000ULL) {
+            dfm_dbg_rng_n++;
+            pr_info("dfm-dbg rc-rng: pid=%d addr=0x%llx size=%llu ret=%lld\n",
+                    req.pid, (unsigned long long)req.addr,
+                    (unsigned long long)req.size, (long long)ret);
+        }
+    }
     if (ret < 0)
         return ret;
     if ((uint64_t)ret != req.size) {
