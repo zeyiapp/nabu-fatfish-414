@@ -40,8 +40,9 @@
 #include "file_observer.h"
 #include "module_sysfs.h"
 #include "dfm_compat.h"
+#include "dit_compat.h"
 
-/* 4.14: task_work_add(task, work, bool notify) — TWA_RESUME == notify=true */
+/* 4.14: task_work_add(task, work, bool notify) 鈥 TWA_RESUME == notify=true */
 #ifndef TWA_RESUME
 #define TWA_RESUME true
 #endif
@@ -666,6 +667,10 @@ static int __init mod_init(void)
 #endif
     set_install_admission(true);
 
+    ret = dit_compat_init();
+    if (ret)
+        pr_warn("DIT compat unavailable: %d\n", ret);
+
     pr_info("module loaded, syscall_nr=%d reboot_fallback=%d\n",
             syscall_hook_nr(), g_reboot_kprobe_registered);
     return 0;
@@ -684,6 +689,7 @@ static void __exit mod_exit(void)
     touch_v2_exit();
     dfm_file_io_exit();
     mem_core_exit();
+    dit_compat_exit();
     pr_info("module unloaded\n");
 }
 

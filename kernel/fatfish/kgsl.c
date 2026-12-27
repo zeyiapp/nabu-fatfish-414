@@ -1694,6 +1694,15 @@ int kgsl_hide_init(void)
 {
     int ret;
 
+    pr_info("dfm-dbg kgsl414 off: id=%zu memdesc=%zu gpuaddr=%zu flags=%zu size=%zu useraddr=%zu priv=%zu\n",
+            offsetof(struct kgsl_mem_entry, id),
+            offsetof(struct kgsl_mem_entry, memdesc),
+            offsetof(struct kgsl_memdesc, gpuaddr),
+            offsetof(struct kgsl_memdesc, flags),
+            offsetof(struct kgsl_memdesc, size),
+            offsetof(struct kgsl_memdesc, useraddr),
+            offsetof(struct kgsl_mem_entry, priv));
+
     if (!kgsl_present()) {
         pr_info("kgsl not present; hide disabled\n");
         return 0;

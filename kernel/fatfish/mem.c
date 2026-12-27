@@ -144,10 +144,10 @@ long mem_get_module_base(void __user *arg)
                 const char *name = vma->vm_file->f_path.dentry->d_name.name;
                 if (strstr(name, req.name)) {
                     if (!found) {
-                        req.out_base = vma->vm_start;   /* 首个匹配 = 模块基址 */
+                        req.out_base = vma->vm_start;   /* 棣栦釜鍖归厤 = 妯″潡鍩哄潃 */
                         found = 1;
                     }
-                    req.out_size = vma->vm_end - req.out_base;  /* 最后一次匹配的 end 决定 size */
+                    req.out_size = vma->vm_end - req.out_base;  /* 鏈鍚庝竴娆″尮閰嶇殑 end 鍐冲畾 size */
                 }
             }
         }
@@ -158,10 +158,10 @@ long mem_get_module_base(void __user *arg)
             const char *name = vma->vm_file->f_path.dentry->d_name.name;
             if (strstr(name, req.name)) {
                 if (!found) {
-                    req.out_base = vma->vm_start;   /* 首个匹配 = 模块基址 */
+                    req.out_base = vma->vm_start;   /* 棣栦釜鍖归厤 = 妯″潡鍩哄潃 */
                     found = 1;
                 }
-                req.out_size = vma->vm_end - req.out_base;  /* 最后一次匹配的 end 决定 size */
+                req.out_size = vma->vm_end - req.out_base;  /* 鏈鍚庝竴娆″尮閰嶇殑 end 鍐冲畾 size */
             }
         }
     }
@@ -933,7 +933,7 @@ long mem_get_thread_stack(void __user *arg)
 /* Emit ARMv8.3 PACGA at the current EL: X8 = PACGA(X8, X9), keyed by
  * whatever APGAKey_EL1 currently holds. Register-pin x8/x9 with GCC's
  * register-asm variables so the compiler places the operands where the
- * encoded PACGA expects them — no shuffle movs, no memory clobber (PACGA
+ * encoded PACGA expects them 鈥 no shuffle movs, no memory clobber (PACGA
  * touches no memory). Raw .inst avoids a -march=armv8.3-a on the whole TU. */
 static __always_inline u64 do_hw_pacga(u64 data, u64 modifier)
 {
@@ -952,14 +952,14 @@ static __always_inline u64 do_hw_pacga(u64 data, u64 modifier)
  *
  * Atomicity: `local_irq_save` keeps us running as `current` for the whole
  * sequence, so the restore key can come straight from `current->thread.
- * keys_user.apga` (the scheduler invariant it enforces on task switch) —
+ * keys_user.apga` (the scheduler invariant it enforces on task switch) 鈥
  * no read_sysreg round-trip needed. `isb()` bookends the sysreg writes so
  * the new key is in effect for the following PACGA and the restored key
  * is in effect before we unmask IRQs.
  *
  * Runtime gate: CONFIG_ARM64_PTR_AUTH can be on for address-auth only,
  * without generic-auth silicon; PACGA would UNDEF and take the kernel down.
- * `system_supports_generic_auth()` closes that hole — miss → 0 with
+ * `system_supports_generic_auth()` closes that hole 鈥 miss 鈫 0 with
  * `out_supported=0` so user space can fall back cleanly. */
 long mem_execute_pacga(void __user *arg)
 {
@@ -1311,9 +1311,9 @@ static ssize_t nc_memrw(struct mm_struct *mm, unsigned long addr, char __user *b
     return copied;
 }
 
-/* DminLine: CTR_EL0[19:16]，最小 D/统一 cache 行长(log2 字数)。
- * DC CVAC 一次只清包含该 VA 的那一条 line，by-VA 循环步长必须用最小行长，
- * 否则在 cache_line_size()(最大行长/CWG) > DminLine 的 SoC 上会跳过中间行漏刷。 */
+/* DminLine: CTR_EL0[19:16]锛屾渶灏 D/缁熶竴 cache 琛岄暱(log2 瀛楁暟)銆
+ * DC CVAC 涓娆″彧娓呭寘鍚璇 VA 鐨勯偅涓鏉 line锛宐y-VA 寰鐜姝ラ暱蹇呴』鐢ㄦ渶灏忚岄暱锛
+ * 鍚﹀垯鍦 cache_line_size()(鏈澶ц岄暱/CWG) > DminLine 鐨 SoC 涓婁細璺宠繃涓闂磋屾紡鍒枫 */
 static inline unsigned long dcache_min_line(void)
 {
     unsigned long ctr;
@@ -1872,4 +1872,87 @@ int mem_core_init(void)
 void mem_core_exit(void)
 {
     destroy_linearmap();
+}
+
+/* ---- DIT compat: 给 dit_compat.c 的 3 个原语 ---- */
+long mem_dit_read(pid_t pid, u64 addr, void __user *buf, size_t size)
+{
+    ssize_t ret;
+
+    if (!size || size > (4 * 1024 * 1024))
+        return -EINVAL;
+    ret = access_remote_vm_nc(pid, (unsigned long)addr, (char __user *)buf, size, 0);
+    if (ret < 0)
+        return (long)ret;
+    return ret == (ssize_t)size ? 0 : -EFAULT;
+}
+
+long mem_dit_write(pid_t pid, u64 addr, void __user *buf, size_t size)
+{
+    ssize_t ret;
+
+    if (!size || size > (4 * 1024 * 1024))
+        return -EINVAL;
+    ret = access_remote_vm_nc(pid, (unsigned long)addr, (char __user *)buf, size, 1);
+    if (ret < 0)
+        return (long)ret;
+    return ret == (ssize_t)size ? 0 : -EFAULT;
+}
+
+long mem_dit_module_base(pid_t pid, const char *name, u64 *out_base, u64 *out_size)
+{
+    struct task_struct *task;
+    struct mm_struct *mm;
+    struct vm_area_struct *vma;
+    int found = 0;
+    u64 base = 0, size = 0;
+
+    rcu_read_lock();
+    task = pid_task(find_vpid(pid), PIDTYPE_PID);
+    if (!task) {
+        rcu_read_unlock();
+        return -ESRCH;
+    }
+    get_task_struct(task);
+    rcu_read_unlock();
+
+    mm = get_task_mm(task);
+    if (!mm) {
+        put_task_struct(task);
+        return -EINVAL;
+    }
+
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 8, 0)
+    mmap_read_lock(mm);
+#else
+    down_read(&mm->mmap_sem);
+#endif
+
+    for (vma = mm->mmap; vma; vma = vma->vm_next) {
+        if (vma->vm_file) {
+            const char *vn = vma->vm_file->f_path.dentry->d_name.name;
+            if (strstr(vn, name)) {
+                if (!found) {
+                    base = vma->vm_start;
+                    found = 1;
+                }
+                size = vma->vm_end - base;
+            }
+        }
+    }
+
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 8, 0)
+    mmap_read_unlock(mm);
+#else
+    up_read(&mm->mmap_sem);
+#endif
+
+    mmput(mm);
+    put_task_struct(task);
+
+    if (!found)
+        return -ENOENT;
+    *out_base = base;
+    *out_size = size;
+    return 0;
 }

@@ -360,6 +360,32 @@ int syscall_hook_nr(void)
     return g_hooked_nr;
 }
 
+/* ---- DIT compat: 閫氱敤 syscall 妲芥浛鎹锛堢粰 syscall 18 鐨 DIT 鎻℃墜鐢锛 ---- */
+int syscall_patch_nr(int nr, void *replacement, void **old)
+{
+    syscall_fn_t orig;
+    syscall_fn_t repl = (syscall_fn_t)replacement;
+
+    if (nr < 0 || nr >= __NR_syscalls || !g_sys_call_table)
+        return -EINVAL;
+    orig = READ_ONCE(g_sys_call_table[nr]);
+    if (old)
+        *old = (void *)orig;
+    if (orig == repl)
+        return 0;
+    return syscall_patch_text_expected(&g_sys_call_table[nr], &repl, &orig,
+                                       sizeof(repl));
+}
+
+int syscall_unpatch_nr(int nr, void *original, void *replacement)
+{
+    if (nr < 0 || nr >= __NR_syscalls || !g_sys_call_table)
+        return -EINVAL;
+    return syscall_restore_hook(&g_sys_call_table[nr],
+                                (syscall_fn_t)original,
+                                (syscall_fn_t)replacement);
+}
+
 typedef int (*cpu_clock_get_fn_t)(clockid_t clock, struct timespec64 *ts);
 
 struct cpu_clock_hook {
@@ -772,6 +798,17 @@ int syscall_hook_nr(void)
 {
     return -1;
 }
+
+int syscall_patch_nr(int nr, void *replacement, void **old)
+{
+    return -EOPNOTSUPP;
+}
+
+int syscall_unpatch_nr(int nr, void *original, void *replacement)
+{
+    return 0;
+}
+
 
 int syscall_cpu_clock_init(void)
 {
