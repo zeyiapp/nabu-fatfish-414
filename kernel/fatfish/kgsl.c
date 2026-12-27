@@ -1786,11 +1786,11 @@ static void kgsl_flags_fill_out(unsigned char *b, struct kgsl_flags_slot *slot)
      *   +0x40..+0x68 = the 5 u64 values read from the entry (latter = id)
      * With the 4.14 layout mapping the u64 "flags-class" read lands in x9. */
     *(u32 *)(b + 0x14) = slot->handle;
-    *(u64 *)(b + 0x18) = slot->gpuaddr;
-    *(u32 *)(b + 0x20) = (u32)((slot->gpuaddr >> 8) & 0xff);
+    *(u64 *)(b + 0x18) = slot->flags;
+    *(u32 *)(b + 0x20) = (u32)((slot->flags >> 8) & 0xff);
     *(u32 *)(b + 0x24) = 2;
     *(u64 *)(b + 0x40) = slot->size;
-    *(u64 *)(b + 0x48) = slot->gpuaddr;
+    *(u64 *)(b + 0x48) = slot->flags;
     *(u64 *)(b + 0x50) = slot->useraddr;
     *(u64 *)(b + 0x58) = 0;
     *(u64 *)(b + 0x60) = 0;
@@ -1842,10 +1842,11 @@ static long kgsl_flags_arm(struct file *filp, unsigned char *b)
     memcpy(&eid, (char *)entry + 176, 4);
     KDBG("eid=%u want=%u\n", eid, gid);
     if (eid != gid) { fput(file); return -EINVAL; }
-    memcpy(&flags, (char *)entry + 96, 8);
-    memcpy(&gpuaddr, (char *)entry + 32, 8);
-    memcpy(&size, (char *)entry + 48, 8);
-    memcpy(&useraddr, (char *)entry + 24, 8);
+    /* entry-relative offsets = offsetof(kgsl_mem_entry, memdesc) + memdesc field */
+    memcpy(&flags, (char *)entry + 104, 8);
+    memcpy(&gpuaddr, (char *)entry + 40, 8);
+    memcpy(&size, (char *)entry + 56, 8);
+    memcpy(&useraddr, (char *)entry + 32, 8);
     {
         static int dumped;
         if (!dumped) {
