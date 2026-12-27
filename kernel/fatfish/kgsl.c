@@ -1816,8 +1816,13 @@ static long kgsl_flags_arm(struct file *filp, unsigned char *b)
     KDBG("target_file=%px err=%ld fail=%u\n", file, IS_ERR(file) ? PTR_ERR(file) : 0L, fail_stage);
     if (IS_ERR(file))
         return PTR_ERR(file);
-    ret = kgsl_get_runtime(file, &layout, NULL);
-    KDBG("get_runtime=%d proc_off=%u\n", ret, ret ? 0 : layout.process_priv_offset);
+    {
+        enum kgsl_peek_fail_stage fs = 0;
+
+        ret = kgsl_get_runtime(file, &layout, &fs);
+        KDBG("get_runtime=%d fs=%d proc_off=%u\n", ret, (int)fs,
+             ret ? 0 : layout.process_priv_offset);
+    }
     if (ret) { fput(file); return ret; }
     dev_priv = READ_ONCE(file->private_data);
     KDBG("dev_priv=%px\n", dev_priv);
