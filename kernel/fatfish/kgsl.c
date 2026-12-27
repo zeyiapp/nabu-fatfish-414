@@ -1764,7 +1764,7 @@ static DEFINE_MUTEX(g_kgsl_flags_lock);
 static struct kgsl_flags_slot g_kgsl_flags_slots[KGSL_FLAGS_SLOTS];
 static u32 g_kgsl_flags_next_handle = 1;
 static int g_kgsl_dbg_cnt;
-#define KDBG(fmt, ...) do { if (g_kgsl_dbg_cnt < 24) { g_kgsl_dbg_cnt++; pr_info("dfm-dbg kflags: " fmt, ##__VA_ARGS__); } } while (0)
+#define KDBG(fmt, ...) do { if (g_kgsl_dbg_cnt < 200) { g_kgsl_dbg_cnt++; pr_info("dfm-dbg kflags: " fmt, ##__VA_ARGS__); } } while (0)
 
 static struct kgsl_flags_slot *kgsl_flags_find_locked(struct file *filp, u32 handle)
 {
@@ -1894,6 +1894,8 @@ long kgsl_flags_handle(struct file *filp, void __user *argp)
     long ret;
 
     if (copy_from_user(b, argp, sizeof(b))) return -EFAULT;
+    KDBG("handle op=%u v=%u q30=%llx q38=%llx\n", *(u32 *)(b + 4), *(u32 *)b,
+         (unsigned long long)*(u64 *)(b + 0x30), (unsigned long long)*(u64 *)(b + 0x38));
     if (*(u32 *)b != 2) return -EINVAL;
     if (*(u64 *)(b + 0x30) || *(u64 *)(b + 0x38)) return -EINVAL;
     op = *(u32 *)(b + 4);
