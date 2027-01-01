@@ -77,48 +77,6 @@ else
   fi
   KERNEL_SHA="$(git -C "$KERNEL_DIR" rev-parse --short HEAD)"
   log "内核 HEAD: $KERNEL_SHA $(git -C "$KERNEL_DIR" log -1 --pretty=%s)"
-  # ── 1.5 BakaSU 内核源码同步（vendored KernelSU 更新到上游 main） ─────────────
-  # 上游内核树里的 KernelSU/ 是 2026-11 的旧版；BakaSU 之后修了 selinux_hide 的
-  # context/access 时序问题（Maple Socket 侧信道）等。这里临时克隆上游 BakaSU，
-  # 用它的 kernel/ 覆盖内核树里的 KernelSU/kernel/（uapi 若无改动可不动）。
-  if [ "${SYNC_BAKASU:-1}" = "1" ]; then
-    BAKASU_DIR="$WORK_ROOT/bakasu-src"
-    if [ ! -d "$BAKASU_DIR/.git" ]; then
-      info "克隆 BakaSU main（KernelSU 源码）"
-      git clone --depth 1 -b main https://github.com/Baka-SU/BakaSU.git "$BAKASU_DIR" \
-        || die "BakaSU clone 失败"
-    else
-      git -C "$BAKASU_DIR" fetch --depth 1 origin main \
-        && git -C "$BAKASU_DIR" checkout -q FETCH_HEAD \
-        || warn "BakaSU fetch 失败，用已有副本"
-    fi
-    BAKASU_SHA="$(git -C "$BAKASU_DIR" rev-parse --short HEAD)"
-    log "BakaSU HEAD: $BAKASU_SHA"
-    if [ -d "$BAKASU_DIR/kernel" ] && [ -d "$KERNEL_DIR/KernelSU" ]; then
-      # BakaSU 的 Kbuild 会检查 ../.git（submodule 校验）并读取 git 版本号，
-      # 所以整棵 KernelSU/ 目录（含 .git）一起替换，不能只拷 kernel/。
-      rm -rf "$KERNEL_DIR/KernelSU"
-      cp -a "$BAKASU_DIR" "$KERNEL_DIR/KernelSU"
-      # 旧版 SUSFS（v2.3.0）没有 susfs_parse_*_app_strings()，这两个刷新调用是
-      # 新版 SUSFS 才有的符号；改成空语句避免隐式声明编译错误。
-      sed -i 's/susfs_parse_priority_app_strings();/(void)0;/g' "$KERNEL_DIR/KernelSU/kernel/manager/throne_tracker.c"
-      sed -i 's/susfs_parse_sus_path_app_strings();/(void)0;/g' "$KERNEL_DIR/KernelSU/kernel/manager/throne_tracker.c"
-      # 旧版 SUSFS 没有 uid filter 的两个命令，去掉 dispatch.c 里对应 case 块
-      python3 - "$KERNEL_DIR/KernelSU/kernel/supercall/dispatch.c" <<'PYEOF'
-import re,sys
-p=sys.argv[1]
-s=open(p,encoding='utf-8').read()
-for name in ("CMD_SUSFS_SET_SUS_PATH_UID_FILTER","CMD_SUSFS_SET_PRIORITY_UID_FILTER"):
-    s=re.sub(r'\n[ \t]*case '+name+r':[ \t]*\{.*?\n[ \t]*\}\n', '\n', s, flags=re.S)
-open(p,'w',encoding='utf-8').write(s)
-PYEOF
-      ok "KernelSU/ 已更新到 BakaSU $BAKASU_SHA（含 .git）"
-    else
-      warn "BakaSU kernel/ 或内核树 KernelSU 不存在，跳过同步"
-    fi
-  else
-    info "SYNC_BAKASU=0，跳过 BakaSU 源码同步（用上游树内旧版 KernelSU）"
-  fi
 
   # ── 2. 补丁 ──────────────────────────────────────────────────────────────
   apply_patch() {
