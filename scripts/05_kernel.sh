@@ -78,6 +78,81 @@ else
   KERNEL_SHA="$(git -C "$KERNEL_DIR" rev-parse --short HEAD)"
   log "内核 HEAD: $KERNEL_SHA $(git -C "$KERNEL_DIR" log -1 --pretty=%s)"
 
+  # ── 1.8 SELinux policy-generation 修复（上游 tiann/KernelSU#3964） ─────────
+  # KSU 加载/更新 sepolicy 时把 latest_granting 归零并广播 seqno=0，导致应用侧
+  # libselinux 看到状态页/审计序号与实际策略加载不一致（Maple 的「SELinux 侧信道」
+  # 检测就是抓这个）。这里把 KSU 的 reset_avc_cache 改为带 seqno，并在 4.14 的
+  # legacy 路径里递增 selinux_state.ss->latest_granting 后广播。
+  KSU_RULES="$KERNEL_DIR/KernelSU/kernel/selinux/rules.c"
+  if [ -f "$KSU_RULES" ]; then
+    python3 - "$KSU_RULES" <<'PYEOF'
+import sys
+p=sys.argv[1]
+s=open(p,encoding='utf-8').read()
+if 'latest_granting++;' in s and 'reset_avc_cache(u32 seqno)' in s:
+    print('already patched'); sys.exit(0)
+if '#include "ss/services.h"\n' in s and '#include <security.h>' not in s:
+    s=s.replace('#include "ss/services.h"\n','#include "ss/services.h"\n#include <security.h>\n',1)
+old='''static void reset_avc_cache()
+{
+#if ((!defined(KSU_COMPAT_USE_SELINUX_STATE)) || LINUX_VERSION_CODE >= KERNEL_VERSION(6, 4, 0))
+    avc_ss_reset(0);
+    selnl_notify_policyload(0);
+    selinux_status_update_policyload(0);
+#else
+    struct selinux_avc *avc = selinux_state.avc;
+    avc_ss_reset(avc, 0);
+    selnl_notify_policyload(0);
+    selinux_status_update_policyload(&selinux_state, 0);
+#endif
+    selinux_xfrm_notify_policyload();
+}'''
+new='''static void reset_avc_cache(u32 seqno)
+{
+#if ((!defined(KSU_COMPAT_USE_SELINUX_STATE)) || LINUX_VERSION_CODE >= KERNEL_VERSION(6, 4, 0))
+    avc_ss_reset(seqno);
+    selnl_notify_policyload(seqno);
+    selinux_status_update_policyload(seqno);
+#else
+    struct selinux_avc *avc = selinux_state.avc;
+    avc_ss_reset(avc, seqno);
+    selnl_notify_policyload(seqno);
+    selinux_status_update_policyload(&selinux_state, seqno);
+#endif
+    selinux_xfrm_notify_policyload();
+}'''
+if old in s: s=s.replace(old,new)
+old2='''    /* Install the new policydb. */
+    ksu_lock_sepolicy_legacy();
+    memcpy(policydb_ptr, newpolicydb, sizeof(*policydb_ptr));
+    ksu_unlock_sepolicy_legacy();
+
+    reset_avc_cache();'''
+new2='''    /* Install the new policydb. */
+    ksu_lock_sepolicy_legacy();
+    memcpy(policydb_ptr, newpolicydb, sizeof(*policydb_ptr));
+    ksu_unlock_sepolicy_legacy();
+
+    selinux_state.ss->latest_granting++;
+    reset_avc_cache(selinux_state.ss->latest_granting);'''
+s=s.replace(old2,new2)
+old3='''    rcu_assign_pointer(selinux_state.policy, pol);
+    synchronize_rcu();
+    ksu_destroy_sepolicy(old_pol);
+
+    reset_avc_cache();'''
+new3='''    pol->latest_granting = old_pol->latest_granting + 1;
+    rcu_assign_pointer(selinux_state.policy, pol);
+    synchronize_rcu();
+    ksu_destroy_sepolicy(old_pol);
+
+    reset_avc_cache(pol->latest_granting);'''
+s=s.replace(old3,new3)
+open(p,'w',encoding='utf-8').write(s)
+print('rules.c patched')
+PYEOF
+    ok "KernelSU rules.c SELinux 序号修复已应用"
+  fi
   # ── 2. 补丁 ──────────────────────────────────────────────────────────────
   apply_patch() {
     local p="$1"
