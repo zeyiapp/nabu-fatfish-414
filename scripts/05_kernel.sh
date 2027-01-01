@@ -99,6 +99,10 @@ else
       # 所以整棵 KernelSU/ 目录（含 .git）一起替换，不能只拷 kernel/。
       rm -rf "$KERNEL_DIR/KernelSU"
       cp -a "$BAKASU_DIR" "$KERNEL_DIR/KernelSU"
+      # 旧版 SUSFS（v2.3.0）没有 susfs_parse_*_app_strings()，这两个刷新调用是
+      # 新版 SUSFS 才有的符号；改成空语句避免隐式声明编译错误。
+      sed -i 's/susfs_parse_priority_app_strings();/(void)0;/g' "$KERNEL_DIR/KernelSU/kernel/manager/throne_tracker.c"
+      sed -i 's/susfs_parse_sus_path_app_strings();/(void)0;/g' "$KERNEL_DIR/KernelSU/kernel/manager/throne_tracker.c"
       ok "KernelSU/ 已更新到 BakaSU $BAKASU_SHA（含 .git）"
     else
       warn "BakaSU kernel/ 或内核树 KernelSU 不存在，跳过同步"
