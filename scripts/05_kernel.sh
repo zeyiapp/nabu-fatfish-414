@@ -95,14 +95,11 @@ else
     BAKASU_SHA="$(git -C "$BAKASU_DIR" rev-parse --short HEAD)"
     log "BakaSU HEAD: $BAKASU_SHA"
     if [ -d "$BAKASU_DIR/kernel" ] && [ -d "$KERNEL_DIR/KernelSU" ]; then
-      # 用新 kernel/ 覆盖旧的 KernelSU/kernel/（保留内核树原有的 uapi/ 等）
-      rm -rf "$KERNEL_DIR/KernelSU/kernel"
-      cp -a "$BAKASU_DIR/kernel" "$KERNEL_DIR/KernelSU/kernel"
-      # 若新版本把 selinux_hide.c 改成目录结构，同样覆盖
-      if [ -d "$BAKASU_DIR/kernel/feature/selinux_hide" ]; then
-        rm -rf "$KERNEL_DIR/KernelSU/kernel/feature/selinux_hide.c" 2>/dev/null || true
-      fi
-      ok "KernelSU/kernel 已更新到 BakaSU $BAKASU_SHA"
+      # BakaSU 的 Kbuild 会检查 ../.git（submodule 校验）并读取 git 版本号，
+      # 所以整棵 KernelSU/ 目录（含 .git）一起替换，不能只拷 kernel/。
+      rm -rf "$KERNEL_DIR/KernelSU"
+      cp -a "$BAKASU_DIR" "$KERNEL_DIR/KernelSU"
+      ok "KernelSU/ 已更新到 BakaSU $BAKASU_SHA（含 .git）"
     else
       warn "BakaSU kernel/ 或内核树 KernelSU 不存在，跳过同步"
     fi
