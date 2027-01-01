@@ -103,6 +103,15 @@ else
       # 新版 SUSFS 才有的符号；改成空语句避免隐式声明编译错误。
       sed -i 's/susfs_parse_priority_app_strings();/(void)0;/g' "$KERNEL_DIR/KernelSU/kernel/manager/throne_tracker.c"
       sed -i 's/susfs_parse_sus_path_app_strings();/(void)0;/g' "$KERNEL_DIR/KernelSU/kernel/manager/throne_tracker.c"
+      # 旧版 SUSFS 没有 uid filter 的两个命令，去掉 dispatch.c 里对应 case 块
+      python3 - "$KERNEL_DIR/KernelSU/kernel/supercall/dispatch.c" <<'PYEOF'
+import re,sys
+p=sys.argv[1]
+s=open(p,encoding='utf-8').read()
+for name in ("CMD_SUSFS_SET_SUS_PATH_UID_FILTER","CMD_SUSFS_SET_PRIORITY_UID_FILTER"):
+    s=re.sub(r'\n[ \t]*case '+name+r':[ \t]*\{.*?\n[ \t]*\}\n', '\n', s, flags=re.S)
+open(p,'w',encoding='utf-8').write(s)
+PYEOF
       ok "KernelSU/ 已更新到 BakaSU $BAKASU_SHA（含 .git）"
     else
       warn "BakaSU kernel/ 或内核树 KernelSU 不存在，跳过同步"
