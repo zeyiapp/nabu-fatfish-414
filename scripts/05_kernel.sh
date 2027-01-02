@@ -188,6 +188,16 @@ PYEOF
     python3 "$WORK_ROOT/allowcache_patch.py" "$KERNEL_DIR" || die "allowlist cache patch 失败"
     ok "allowlist per-cpu cache 已应用"
   fi
+
+  # ── 1.13 KernelSU anon inode 名中性化 ────────────────────────────────────
+  # 春秋 4.7.2 新增 Ksudetected(4)；/proc/<pid>/fd 里能看到
+  # anon_inode:[ksu_driver_su] / [ksu_driver] / [ksu_fdwrapper] 这些明牌名字。
+  # 统一改成内核里本来就有的 [eventpoll]，不再暴露 ksu。
+  if [ -f "$KERNEL_DIR/KernelSU/kernel/supercall/supercall.c" ]; then
+    echo "aW1wb3J0IHN5cywgb3MKCnJvb3QgPSBzeXMuYXJndlsxXQpzYyA9IG9zLnBhdGguam9pbihyb290LCAnS2VybmVsU1UnLCAna2VybmVsJywgJ3N1cGVyY2FsbCcsICdzdXBlcmNhbGwuYycpCmZ3ID0gb3MucGF0aC5qb2luKHJvb3QsICdLZXJuZWxTVScsICdrZXJuZWwnLCAnaW5mcmEnLCAnZmlsZV93cmFwcGVyLmMnKQoKTkVVVFJBTCA9ICciW2V2ZW50cG9sbF0iJwoKcyA9IG9wZW4oc2MsIGVuY29kaW5nPSd1dGYtOCcpLnJlYWQoKQppZiBORVVUUkFMIGluIHM6CiAgICBwcmludCgnc3VwZXJjYWxsIG5hbWVzIGFscmVhZHkgbmV1dHJhbGl6ZWQnKQplbHNlOgogICAgYSA9ICduYW1lID0gcGVybWlzc2lvbnMgJiBLU1VfRFJJVkVSX1BFUk1JU1NJT05fU1VfU0VTU0lPTiA/ICJba3N1X2RyaXZlcl9zdV0iIDogIltrc3VfZHJpdmVyXSI7JwogICAgaWYgYSBub3QgaW4gczoKICAgICAgICBwcmludCgnc3VwZXJjYWxsIGFuY2hvciBub3QgZm91bmQnKQogICAgICAgIHN5cy5leGl0KDEpCiAgICBzID0gcy5yZXBsYWNlKGEsICduYW1lID0gJyArIE5FVVRSQUwgKyAnOycpCiAgICBvcGVuKHNjLCAndycsIGVuY29kaW5nPSd1dGYtOCcpLndyaXRlKHMpCiAgICBwcmludCgnc3VwZXJjYWxsIGRyaXZlciBmZCBuYW1lIG5ldXRyYWxpemVkJykKCnMgPSBvcGVuKGZ3LCBlbmNvZGluZz0ndXRmLTgnKS5yZWFkKCkKaWYgTkVVVFJBTCBpbiBzOgogICAgcHJpbnQoJ2ZpbGVfd3JhcHBlciBuYW1lIGFscmVhZHkgbmV1dHJhbGl6ZWQnKQplbHNlOgogICAgYSA9ICdrc3VfYW5vbl9pbm9kZV9jcmVhdGVfZ2V0ZmlsZV9jb21wYXQoIltrc3VfZmR3cmFwcGVyXSIsICZmaWxlX3dyYXBwZXJfZGF0YS0+b3BzLCBmaWxlX3dyYXBwZXJfZGF0YSwnCiAgICBpZiBhIG5vdCBpbiBzOgogICAgICAgIHByaW50KCdmaWxlX3dyYXBwZXIgYW5jaG9yIG5vdCBmb3VuZCcpCiAgICAgICAgc3lzLmV4aXQoMSkKICAgIHMgPSBzLnJlcGxhY2UoYSwgJ2tzdV9hbm9uX2lub2RlX2NyZWF0ZV9nZXRmaWxlX2NvbXBhdCgnICsgTkVVVFJBTCArICcsICZmaWxlX3dyYXBwZXJfZGF0YS0+b3BzLCBmaWxlX3dyYXBwZXJfZGF0YSwnKQogICAgb3BlbihmdywgJ3cnLCBlbmNvZGluZz0ndXRmLTgnKS53cml0ZShzKQogICAgcHJpbnQoJ2ZpbGVfd3JhcHBlciBmZCBuYW1lIG5ldXRyYWxpemVkJykK" | base64 -d > "$WORK_ROOT/ksu_name_patch.py"
+    python3 "$WORK_ROOT/ksu_name_patch.py" "$KERNEL_DIR" || die "ksu anon inode name patch 失败"
+    ok "KernelSU anon inode 名已中性化"
+  fi
   # ── 2. 补丁 ──────────────────────────────────────────────────────────────
   apply_patch() {
     local p="$1"
