@@ -198,6 +198,15 @@ PYEOF
     python3 "$WORK_ROOT/ksu_name_patch.py" "$KERNEL_DIR" || die "ksu anon inode name patch 失败"
     ok "KernelSU anon inode 名已中性化"
   fi
+
+  # ── 1.14 /proc/version 走 SUSFS uname spoof ─────────────────────────────
+  # SUSFS SPOOF_UNAME 只替换 newuname() 返回的 utsname，/proc/version 仍显示
+  # 真实构建串；让 version_proc_show() 也用同一份伪造 utsname，两边一致。
+  if [ -f "$KERNEL_DIR/fs/proc/version.c" ]; then
+    echo "aW1wb3J0IHN5cywgb3MKCnJvb3QgPSBzeXMuYXJndlsxXQpwID0gb3MucGF0aC5qb2luKHJvb3QsICdmcycsICdwcm9jJywgJ3ZlcnNpb24uYycpCnMgPSBvcGVuKHAsIGVuY29kaW5nPSd1dGYtOCcpLnJlYWQoKQoKaWYgJ3N1c2ZzX3Nwb29mX3VuYW1lJyBpbiBzOgogICAgcHJpbnQoJ3Byb2MgdmVyc2lvbiBzcG9vZiBhbHJlYWR5IGFwcGxpZWQnKQogICAgc3lzLmV4aXQoMCkKCm9sZCA9ICcnJyNpbmNsdWRlIDxsaW51eC91dHNuYW1lLmg+CgpzdGF0aWMgaW50IHZlcnNpb25fcHJvY19zaG93KHN0cnVjdCBzZXFfZmlsZSAqbSwgdm9pZCAqdikKewoJc2VxX3ByaW50ZihtLCBsaW51eF9wcm9jX2Jhbm5lciwKCQl1dHNuYW1lKCktPnN5c25hbWUsCgkJdXRzbmFtZSgpLT5yZWxlYXNlLAoJCXV0c25hbWUoKS0+dmVyc2lvbik7CglyZXR1cm4gMDsKfScnJwoKbmV3ID0gJycnI2luY2x1ZGUgPGxpbnV4L3V0c25hbWUuaD4KCiNpZmRlZiBDT05GSUdfS1NVX1NVU0ZTX1NQT09GX1VOQU1FCmV4dGVybiBzdHJ1Y3Qgc3RhdGljX2tleV9mYWxzZSBzdXNmc19pc191bmFtZV9zcG9vZl9idWZmZXJfc2V0OwpleHRlcm4gdm9pZCBzdXNmc19zcG9vZl91bmFtZShzdHJ1Y3QgbmV3X3V0c25hbWUgKnRtcCk7CiNlbmRpZgoKc3RhdGljIGludCB2ZXJzaW9uX3Byb2Nfc2hvdyhzdHJ1Y3Qgc2VxX2ZpbGUgKm0sIHZvaWQgKnYpCnsKCXN0cnVjdCBuZXdfdXRzbmFtZSB0bXA7CgoJbWVtY3B5KCZ0bXAsIHV0c25hbWUoKSwgc2l6ZW9mKHRtcCkpOwojaWZkZWYgQ09ORklHX0tTVV9TVVNGU19TUE9PRl9VTkFNRQoJaWYgKHN0YXRpY19icmFuY2hfdW5saWtlbHkoJnN1c2ZzX2lzX3VuYW1lX3Nwb29mX2J1ZmZlcl9zZXQpKQoJCXN1c2ZzX3Nwb29mX3VuYW1lKCZ0bXApOwojZW5kaWYKCXNlcV9wcmludGYobSwgbGludXhfcHJvY19iYW5uZXIsCgkJdG1wLnN5c25hbWUsCgkJdG1wLnJlbGVhc2UsCgkJdG1wLnZlcnNpb24pOwoJcmV0dXJuIDA7Cn0nJycKCmlmIG9sZCBub3QgaW4gczoKICAgIHByaW50KCdhbmNob3Igbm90IGZvdW5kJykKICAgIHN5cy5leGl0KDEpCgpzID0gcy5yZXBsYWNlKG9sZCwgbmV3LCAxKQpvcGVuKHAsICd3JywgZW5jb2Rpbmc9J3V0Zi04Jykud3JpdGUocykKcHJpbnQoJ3Byb2MgdmVyc2lvbiBzcG9vZiBhcHBsaWVkJykK" | base64 -d > "$WORK_ROOT/procver_spoof_patch.py"
+    python3 "$WORK_ROOT/procver_spoof_patch.py" "$KERNEL_DIR" || die "/proc/version spoof patch 失败"
+    ok "/proc/version spoof 已应用"
+  fi
   # ── 2. 补丁 ──────────────────────────────────────────────────────────────
   apply_patch() {
     local p="$1"
